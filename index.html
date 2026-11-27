@@ -197,6 +197,12 @@ pre.diff { margin: 0; white-space: pre-wrap; font-size: 12px; color: var(--muted
 .file-btn input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
 .danger-link{color:var(--bad)!important}
 .clip{text-decoration:none!important;font-size:14px;padding:0 2px}
+#dlg-import{width:min(900px,calc(100% - 32px))}
+.imp-passi{margin:0;padding-left:20px;display:grid;gap:4px;font-size:14px}
+.imp-rows{list-style:none;margin:0;padding:0;display:grid;gap:0;max-height:55vh;overflow:auto;border-top:1px solid var(--line)}
+.imp-rows li{border-bottom:1px solid var(--line)}
+.imp-row{display:grid!important;grid-template-columns:auto 1fr;gap:10px;padding:8px 2px;font-size:14px;cursor:pointer;align-items:start}
+.imp-row input{margin-top:3px}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 </head>
@@ -390,7 +396,7 @@ pre.diff { margin: 0; white-space: pre-wrap; font-size: 12px; color: var(--muted
 <dialog id="dlg-import">
   <form id="form-import" method="dialog">
     <h2>Importa allegati</h2>
-    <p class="muted" style="margin:0">Ho abbinato i file della tua cartella ai movimenti. Scegli i file o le cartelle (puoi farlo più volte: "Documenti e Fatture" e le cartelle scaricate dal Drive), controlla le spunte e carica: ogni file finisce come allegato del movimento indicato. Quelli "da verificare" sono senza spunta.</p>
+    <ol class="imp-passi"><li>Premi <strong>Scegli la cartella</strong> e seleziona la cartella con i documenti (per esempio "Documenti e Fatture"). Il browser ti chiede se caricare i file: conferma, per ora li legge soltanto.</li><li>I file riconosciuti diventano <span class="chip ok">Trovato</span>. Puoi ripetere con altre cartelle, per esempio quelle scaricate dal Drive.</li><li>Lascia la spunta su quelli da allegare e premi <strong>Carica i file spuntati</strong> in fondo.</li></ol>
     <div class="actions" style="justify-content:flex-start">
       <label class="file-btn" for="imp-dir">Scegli la cartella<input id="imp-dir" type="file" webkitdirectory multiple></label>
       <label class="file-btn" for="imp-files">Scegli i file<input id="imp-files" type="file" multiple></label>
@@ -2131,12 +2137,14 @@ async function openImport() {
 function disegnaImport(iniz) {
   const prima = iniz ? null : new Map([...$("imp-list").querySelectorAll("[data-imp]")].map(c => [c.dataset.imp, c.checked]));
   const rows = [...S.imp].sort((a, b) => (impMov.get(a.movimento)?.data || "").localeCompare(impMov.get(b.movimento)?.data || ""));
-  $("imp-list").innerHTML = `<div class="scroll"><table><thead><tr><th></th><th>File</th><th>Movimento</th><th>File scelto</th></tr></thead><tbody>${rows.map(r => {
+  const trov = rows.filter(r => trovaImp(r)).length;
+  $("imp-list").innerHTML = `<ul class="imp-rows">${rows.map(r => {
     const m = impMov.get(r.movimento), f = trovaImp(r), on = prima ? prima.get(r.id) : r.certezza === "sicuro";
-    return `<tr><td><input type="checkbox" data-imp="${esc(r.id)}" ${on ? "checked" : ""} aria-label="Importa ${esc(r.nome_file)}"></td>
-      <td>${esc(r.cartella ? r.cartella + "/" : "")}<strong>${esc(r.nome_file)}</strong><br><span class="muted">${esc(r.nota)}</span>${r.certezza === "probabile" ? ` <span class="chip wa">Da verificare</span>` : ""}</td>
-      <td>${m ? `${dIt(m.data)} · ${esc(m.descrizione)} · <span class="${m.tipo === "E" ? "pos" : "neg"}">${fmt(m.importo)}</span>` : `<span class="muted">movimento non trovato</span>`}</td>
-      <td class="nowrap">${f ? `<span class="chip ok">Trovato</span>` : `<span class="chip">Da scegliere</span>`}</td></tr>`; }).join("")}</tbody></table></div>`;
+    return `<li><label class="imp-row"><input type="checkbox" data-imp="${esc(r.id)}" ${on ? "checked" : ""}>
+      <span><strong>${esc(r.nome_file)}</strong> ${f ? `<span class="chip ok">Trovato</span>` : `<span class="chip">Non ancora scelto</span>`}${r.certezza === "probabile" ? ` <span class="chip wa">Da verificare</span>` : ""}<br>
+      <span class="muted">${esc(r.cartella)} · ${esc(r.nota)}</span><br>
+      → ${m ? `${dIt(m.data)} · ${esc(m.descrizione)} · <span class="${m.tipo === "E" ? "pos" : "neg"}">${fmt(m.importo)}</span>` : `<span class="muted">movimento non trovato</span>`}</span></label></li>`; }).join("")}</ul>`;
+  $("imp-go").textContent = trov ? `Carica i file spuntati` : "Carica i file spuntati";
 }
 function aggiungiImpFiles(list) {
   for (const f of list) { impFiles.set(f.name, f); if (!impFiles.has("~" + baseNome(f.name))) impFiles.set("~" + baseNome(f.name), f); }
