@@ -203,6 +203,9 @@ pre.diff { margin: 0; white-space: pre-wrap; font-size: 12px; color: var(--muted
 .imp-rows li{border-bottom:1px solid var(--line)}
 .imp-row{display:grid!important;grid-template-columns:auto 1fr;gap:10px;padding:8px 2px;font-size:14px;cursor:pointer;align-items:start}
 .imp-row input{margin-top:3px}
+.chip.tip{cursor:help}
+.tip-box{position:absolute;z-index:1000;max-width:min(320px,calc(100vw - 16px));background:var(--ink);color:#fff;font-size:13px;line-height:1.35;padding:6px 10px;border-radius:8px;box-shadow:0 4px 14px rgba(0,0,0,.2);pointer-events:none}
+.pv-cod{max-width:110px}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 </head>
@@ -623,6 +626,7 @@ function render() {
   if (!v) { app.innerHTML = html + `<section class="panel"><p>Il tuo utente non ha ancora moduli abilitati.</p></section>`; return; }
   html += ({ cruscotto: vCruscotto, movimenti: vMovimenti, eventi: vEventi, rendiconto: vRendiconto, soci: vSoci, tessere: vTessere, adempimenti: vAdempimenti, utenti: vUtenti, registro: vRegistro })[v]();
   app.innerHTML = html;
+  tooltipCodici(app);
   if (v === "movimenti") bindFilters();
   if (v === "tessere") bindTessere();
   if (v === "adempimenti") bindAdem();
@@ -750,7 +754,7 @@ function vMovimenti() {
       <div class="actions">${S.me?.is_admin && S.imp.length ? `<button id="btn-import">Importa allegati (${S.imp.length})</button>` : ""}${nAll ? `<button id="btn-zip">Scarica allegati (${nAll})</button>` : ""}<button data-stampa="movimenti">Stampa (Excel)</button>${w ? `<button class="primary" id="btn-new">Nuovo movimento</button>` : ""}</div></div>
     <div class="filters">
       <label for="f-q">Cerca<input id="f-q" type="search" value="${esc(filt.q)}" placeholder="descrizione"></label>
-      <label for="f-c">Causale<select id="f-c"><option value="">Tutte</option><option value="-" ${filt.causale === "-" ? "selected" : ""}>Da classificare</option>${Object.keys(PIANO).map(k => `<option ${filt.causale === k ? "selected" : ""}>${k}</option>`).join("")}</select></label>
+      <label for="f-c">Causale<select id="f-c"><option value="">Tutte</option><option value="-" ${filt.causale === "-" ? "selected" : ""}>Da classificare</option>${Object.keys(PIANO).map(k => `<option value="${k}" ${filt.causale === k ? "selected" : ""}>${k} · ${PIANO[k]}</option>`).join("")}</select></label>
       <label for="f-e">Evento<select id="f-e"><option value="">Tutti</option><option value="-" ${filt.evento === "-" ? "selected" : ""}>Nessun evento</option>${S.eventi.map(e => `<option value="${esc(e.id)}" ${filt.evento === e.id ? "selected" : ""}>${esc(e.nome)}</option>`).join("")}</select></label>
       <label for="f-t">Tipo<select id="f-t"><option value="">Entrate e uscite</option><option value="E" ${filt.tipo === "E" ? "selected" : ""}>Solo entrate</option><option value="U" ${filt.tipo === "U" ? "selected" : ""}>Solo uscite</option></select></label>
       <label for="f-k">Conto<select id="f-k"><option value="">Tutti</option><option value="-" ${filt.conto === "-" ? "selected" : ""}>Non indicato</option>${Object.entries(CONTI).map(([k, n]) => `<option value="${k}" ${filt.conto === k ? "selected" : ""}>${n}</option>`).join("")}</select></label>
@@ -1007,7 +1011,7 @@ let edEv = null, armEv = false;
 function prevRow(v) {
   const div = document.createElement("div");
   div.className = "prev-row"; div.dataset.id = v?.id || "v" + Math.random().toString(36).slice(2, 8);
-  div.innerHTML = `<select aria-label="Codice" class="pv-cod">${Object.keys(PIANO).map(k => `<option ${k === (v?.cod || "B2") ? "selected" : ""}>${k}</option>`).join("")}</select>
+  div.innerHTML = `<select aria-label="Codice" class="pv-cod" title="${esc((v?.cod || "B2") + " · " + PIANO[v?.cod || "B2"])}">${Object.keys(PIANO).map(k => `<option value="${k}" ${k === (v?.cod || "B2") ? "selected" : ""}>${k} · ${PIANO[k]}</option>`).join("")}</select>
     <input aria-label="Voce" class="pv-voce" type="text" maxlength="120" value="${esc(v?.voce || "")}" placeholder="Voce">
     <input aria-label="Importo previsto" class="pv-imp" type="number" step="0.01" min="0" value="${v?.importo ?? ""}">
     <button type="button" class="link" aria-label="Rimuovi voce">✕</button>`;
@@ -2175,10 +2179,33 @@ $("form-import").addEventListener("submit", async e => {
   if (!S.imp.length) setTimeout(() => $("dlg-import").close(), 1200);
 });
 
+// ---------- spiegazione dei codici (passaggio del mouse; tocco su telefono) ----------
+function tooltipCodici(root) {
+  root.querySelectorAll(".chip").forEach(c => {
+    const k = c.textContent.trim(); if (!PIANO[k]) return;
+    const t = `${k} · ${PIANO[k]}`; c.title = t; c.dataset.tip = t; c.classList.add("tip");
+  });
+}
+document.addEventListener("change", e => { if (e.target.classList?.contains("pv-cod")) e.target.title = `${e.target.value} · ${PIANO[e.target.value]}`; });
+let tipBox = null, tipTimer = null;
+document.addEventListener("click", e => {
+  const c = e.target.closest(".chip.tip");
+  if (tipBox && (!c || tipBox.dataset.per !== c.dataset.tip)) { tipBox.remove(); tipBox = null; }
+  if (!c || !matchMedia("(hover: none)").matches) return;
+  if (tipBox) { tipBox.remove(); tipBox = null; return; }
+  const r = c.getBoundingClientRect();
+  tipBox = document.createElement("div"); tipBox.className = "tip-box"; tipBox.textContent = c.dataset.tip; tipBox.dataset.per = c.dataset.tip;
+  document.body.appendChild(tipBox);
+  const w = tipBox.offsetWidth;
+  tipBox.style.left = Math.max(8, Math.min(window.innerWidth - w - 8, r.left + r.width / 2 - w / 2)) + "px";
+  tipBox.style.top = (window.scrollY + r.bottom + 6) + "px";
+  clearTimeout(tipTimer); tipTimer = setTimeout(() => { tipBox?.remove(); tipBox = null; }, 3500);
+}, true);
+
 // ---------- click ----------
 document.addEventListener("click", async e => {
   const row = e.target.closest("tr[data-row]");
-  if (row && !e.target.closest("button, a, input, select") && matchMedia("(max-width: 700px)").matches) { const id = row.dataset.row.slice(5); openMov(S.mov.find(m => m.id === id)); return; }
+  if (row && !e.target.closest("button, a, input, select, .tip") && matchMedia("(max-width: 700px)").matches) { const id = row.dataset.row.slice(5); openMov(S.mov.find(m => m.id === id)); return; }
   const t = e.target.closest("button"); if (!t || t.closest("dialog")) return;
   if (t.id === "btn-logout") { await sb.auth.signOut(); login = { step: "email", email: "", msg: "" }; }
   else if (t.id === "btn-new") openMov();
