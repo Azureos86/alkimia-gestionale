@@ -390,7 +390,7 @@ pre.diff { margin: 0; white-space: pre-wrap; font-size: 12px; color: var(--muted
 <dialog id="dlg-import">
   <form id="form-import" method="dialog">
     <h2>Importa allegati</h2>
-    <p class="muted" style="margin:0">Ho abbinato i file della tua cartella ai movimenti. Scegli i file (o l'intera cartella "Documenti e Fatture"), controlla le spunte e carica: ogni file finisce come allegato del movimento indicato. Quelli "da verificare" sono senza spunta.</p>
+    <p class="muted" style="margin:0">Ho abbinato i file della tua cartella ai movimenti. Scegli i file o le cartelle (puoi farlo più volte: "Documenti e Fatture" e le cartelle scaricate dal Drive), controlla le spunte e carica: ogni file finisce come allegato del movimento indicato. Quelli "da verificare" sono senza spunta.</p>
     <div class="actions" style="justify-content:flex-start">
       <label class="file-btn" for="imp-dir">Scegli la cartella<input id="imp-dir" type="file" webkitdirectory multiple></label>
       <label class="file-btn" for="imp-files">Scegli i file<input id="imp-files" type="file" multiple></label>
@@ -2119,6 +2119,8 @@ async function fascicoloFatture(a, btn) {
 
 // importazione guidata dei file già esistenti
 let impFiles = new Map(), impMov = new Map();
+const baseNome = n => n.toLowerCase().replace(/\.[a-z0-9]{2,5}$/, "").trim();
+const trovaImp = r => impFiles.get(r.nome_file) || impFiles.get("~" + baseNome(r.nome_file));
 async function openImport() {
   impFiles = new Map(); $("imp-err").textContent = ""; $("imp-stato").textContent = "";
   const ids = [...new Set(S.imp.map(r => r.movimento).filter(Boolean))];
@@ -2130,15 +2132,15 @@ function disegnaImport(iniz) {
   const prima = iniz ? null : new Map([...$("imp-list").querySelectorAll("[data-imp]")].map(c => [c.dataset.imp, c.checked]));
   const rows = [...S.imp].sort((a, b) => (impMov.get(a.movimento)?.data || "").localeCompare(impMov.get(b.movimento)?.data || ""));
   $("imp-list").innerHTML = `<div class="scroll"><table><thead><tr><th></th><th>File</th><th>Movimento</th><th>File scelto</th></tr></thead><tbody>${rows.map(r => {
-    const m = impMov.get(r.movimento), f = impFiles.get(r.nome_file), on = prima ? prima.get(r.id) : r.certezza === "sicuro";
+    const m = impMov.get(r.movimento), f = trovaImp(r), on = prima ? prima.get(r.id) : r.certezza === "sicuro";
     return `<tr><td><input type="checkbox" data-imp="${esc(r.id)}" ${on ? "checked" : ""} aria-label="Importa ${esc(r.nome_file)}"></td>
       <td>${esc(r.cartella ? r.cartella + "/" : "")}<strong>${esc(r.nome_file)}</strong><br><span class="muted">${esc(r.nota)}</span>${r.certezza === "probabile" ? ` <span class="chip wa">Da verificare</span>` : ""}</td>
       <td>${m ? `${dIt(m.data)} · ${esc(m.descrizione)} · <span class="${m.tipo === "E" ? "pos" : "neg"}">${fmt(m.importo)}</span>` : `<span class="muted">movimento non trovato</span>`}</td>
       <td class="nowrap">${f ? `<span class="chip ok">Trovato</span>` : `<span class="chip">Da scegliere</span>`}</td></tr>`; }).join("")}</tbody></table></div>`;
 }
 function aggiungiImpFiles(list) {
-  for (const f of list) impFiles.set(f.name, f);
-  const trovati = S.imp.filter(r => impFiles.has(r.nome_file)).length;
+  for (const f of list) { impFiles.set(f.name, f); if (!impFiles.has("~" + baseNome(f.name))) impFiles.set("~" + baseNome(f.name), f); }
+  const trovati = S.imp.filter(r => trovaImp(r)).length;
   $("imp-stato").textContent = `${trovati} file su ${S.imp.length} trovati tra quelli scelti.`;
   disegnaImport(false);
 }
@@ -2147,13 +2149,13 @@ $("imp-files").addEventListener("change", () => { aggiungiImpFiles([...$("imp-fi
 $("form-import").addEventListener("submit", async e => {
   e.preventDefault(); $("imp-err").textContent = "";
   const sel = [...$("imp-list").querySelectorAll("[data-imp]:checked")].map(c => S.imp.find(r => r.id === c.dataset.imp)).filter(r => r && r.movimento);
-  const daFare = sel.filter(r => impFiles.has(r.nome_file));
+  const daFare = sel.filter(r => trovaImp(r));
   if (!daFare.length) { $("imp-err").textContent = sel.length ? "Scegli prima i file o la cartella: nessun file spuntato è stato trovato." : "Nessun file spuntato."; return; }
   $("imp-go").disabled = true; let ok = 0; const errori = [];
   for (const r of daFare) {
     $("imp-stato").textContent = `Carico ${ok + errori.length + 1} di ${daFare.length}: ${r.nome_file}`;
     try {
-      await caricaAllegato(r.movimento, impFiles.get(r.nome_file), false);
+      await caricaAllegato(r.movimento, trovaImp(r), false);
       const u = await sb.from("allegati_import").update({ importato: true }).eq("id", r.id); if (u.error) throw u.error;
       S.imp = S.imp.filter(x => x.id !== r.id); ok++;
     } catch (err) { errori.push(`${r.nome_file}: ${err?.message || errMsg(err)}`); }
