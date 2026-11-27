@@ -190,6 +190,13 @@ pre.diff { margin: 0; white-space: pre-wrap; font-size: 12px; color: var(--muted
 .stato-sel{padding:4px 6px;font-size:13px;width:auto;min-width:0}
 .ev-adem{margin:0 0 8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 #a-dati h3{margin:14px 0 6px}
+.alleg-box .lbl{display:block;font-size:13px;color:var(--muted);margin-bottom:4px}
+.alleg-list{list-style:none;margin:0 0 8px;padding:0;display:grid;gap:4px}
+.alleg-list li{overflow-wrap:anywhere}
+.file-btn{display:inline-flex;align-items:center;gap:6px;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:var(--surface);cursor:pointer;font-weight:600;font-size:14px}
+.file-btn input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.danger-link{color:var(--bad)!important}
+.clip{text-decoration:none!important;font-size:14px;padding:0 2px}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 </head>
@@ -220,6 +227,8 @@ pre.diff { margin: 0; white-space: pre-wrap; font-size: 12px; color: var(--muted
       <label for="m-conto">Conto<select id="m-conto"><option value="">Non indicato</option><option value="cc">Conto corrente</option><option value="contanti">Contanti</option><option value="prepagata">Prepagata</option><option value="paypal">PayPal</option></select></label>
       <label class="check full" for="m-rend"><input id="m-rend" type="checkbox"> Da rendicontare al Comune (contributo dell'anno)</label>
       <label for="m-doc" class="full" id="m-doc-l">Documento giustificativo<input id="m-doc" type="text" maxlength="200" placeholder="es. Fattura Visiona Srls n. 144 del 19/12/2023"></label>
+      <div class="full alleg-box"><span class="lbl">Allegati (fattura, ricevuta, scontrino)</span><ul id="m-alleg" class="alleg-list"></ul>
+        <label class="file-btn" for="m-file">Aggiungi allegato<input id="m-file" type="file" multiple accept="application/pdf,image/*,.doc,.docx,.xls,.xlsx,.odt,.ods"></label></div>
     </div>
     <p class="err" id="mov-err"></p>
     <div class="actions">
@@ -369,6 +378,30 @@ pre.diff { margin: 0; white-space: pre-wrap; font-size: 12px; color: var(--muted
   </form>
 </dialog>
 
+<dialog id="dlg-alleg">
+  <form method="dialog">
+    <h2 id="alleg-title">Allegati</h2>
+    <ul id="alleg-list" class="alleg-list"></ul>
+    <p class="err" id="alleg-err"></p>
+    <div class="actions"><button type="button" data-close>Chiudi</button></div>
+  </form>
+</dialog>
+
+<dialog id="dlg-import">
+  <form id="form-import" method="dialog">
+    <h2>Importa allegati</h2>
+    <p class="muted" style="margin:0">Ho abbinato i file della tua cartella ai movimenti. Scegli i file (o l'intera cartella "Documenti e Fatture"), controlla le spunte e carica: ogni file finisce come allegato del movimento indicato. Quelli "da verificare" sono senza spunta.</p>
+    <div class="actions" style="justify-content:flex-start">
+      <label class="file-btn" for="imp-dir">Scegli la cartella<input id="imp-dir" type="file" webkitdirectory multiple></label>
+      <label class="file-btn" for="imp-files">Scegli i file<input id="imp-files" type="file" multiple></label>
+    </div>
+    <div id="imp-list"></div>
+    <p class="muted" id="imp-stato"></p>
+    <p class="err" id="imp-err"></p>
+    <div class="actions"><button type="button" data-close>Chiudi</button><button type="submit" class="primary" id="imp-go">Carica i file spuntati</button></div>
+  </form>
+</dialog>
+
 <dialog id="dlg-adem">
   <form id="form-adem" method="dialog">
     <h2 id="adem-title">Nuovo adempimento</h2>
@@ -453,8 +486,8 @@ const MESI = ["Gen","Feb","Mar","Apr","Mag","Giu","Lug","Ago","Set","Ott","Nov",
 const MODULI = { rendiconto: "Cruscotto e rendiconto", prima_nota: "Prima nota", eventi: "Eventi", tessere: "Tessere", adempimenti: "Adempimenti", soci: "Soci" };
 const LIVELLI = { none: "Nessun accesso", read: "Sola lettura", write: "Lettura e scrittura" };
 
-const S = { session: null, me: null, mov: [], eventi: [], cons: [], riep: null, anni: [], soci: [], tesserati: [], tessere: [], adem: [], assoc: null, pres: null, utenti: [], registro: [], error: "", loading: false };
-const filt = { q: "", causale: "", evento: "", mese: "", tipo: "", conto: "" };
+const S = { session: null, me: null, mov: [], eventi: [], cons: [], riep: null, anni: [], soci: [], tesserati: [], tessere: [], adem: [], alleg: [], imp: [], assoc: null, pres: null, utenti: [], registro: [], error: "", loading: false };
+const filt = { q: "", causale: "", evento: "", mese: "", tipo: "", conto: "", alleg: "" };
 const SORT = {};
 function sh(view, key, label, cls = "") {
   const st = SORT[view], on = st && st.k === key;
@@ -504,6 +537,9 @@ async function loadAll() {
     jobs.push(sb.from("tesserati").select("*").order("cognome").order("nome").then(r => { if (r.error) throw r.error; S.tesserati = r.data; }));
     jobs.push(sb.from("tessere").select("*").order("anno").order("numero").then(r => { if (r.error) throw r.error; S.tessere = r.data.map(t => ({ ...t, importo: t.importo == null ? null : Number(t.importo) })); }));
   }
+  if (R("prima_nota")) jobs.push(sb.from("allegati").select("id,movimento,path,nome,mime,dimensione").then(r => { if (r.error) throw r.error; S.alleg = r.data; }));
+  else S.alleg = [];
+  if (S.me?.is_admin) jobs.push(sb.from("allegati_import").select("*").eq("importato", false).then(r => { if (r.error) throw r.error; S.imp = r.data; }));
   if (R("adempimenti")) {
     jobs.push(sb.from("adempimenti").select("*").order("scadenza").then(r => { if (r.error) throw r.error; S.adem = r.data; }));
     jobs.push(sb.from("associazione").select("*").maybeSingle().then(r => { if (r.error) throw r.error; S.assoc = r.data; }));
@@ -691,7 +727,8 @@ function filtered() {
   return S.mov.filter(m =>
     (!q || m.descrizione.toLowerCase().includes(q)) && (!filt.causale || (filt.causale === "-" ? !m.causale : m.causale === filt.causale)) &&
     (!filt.evento || (filt.evento === "-" ? !m.evento : m.evento === filt.evento)) && (!filt.mese || m.data.slice(5, 7) === filt.mese) &&
-    (!filt.tipo || m.tipo === filt.tipo) && (!filt.conto || (filt.conto === "-" ? !m.conto : m.conto === filt.conto)));
+    (!filt.tipo || m.tipo === filt.tipo) && (!filt.conto || (filt.conto === "-" ? !m.conto : m.conto === filt.conto)) &&
+    (!filt.alleg || (filt.alleg === "si") === S.alleg.some(a => a.movimento === m.id)));
 }
 function vMovimenti() {
   const w = W("prima_nota");
@@ -700,10 +737,11 @@ function vMovimenti() {
   const stM = SORT.movimenti, crono = !stM || (stM.k === "data" && stM.d > 0);
   const list = sortList("movimenti", filtered(), { data: m => m.data, descrizione: m => m.descrizione, causale: m => m.causale || "", evento: m => eventoById(m.evento)?.nome || "", entrata: m => m.tipo === "E" ? m.importo : -1, uscita: m => m.tipo === "U" ? m.importo : -1 });
   const E = r2(list.filter(m => m.tipo === "E").reduce((s, m) => s + m.importo, 0)), U = r2(list.filter(m => m.tipo === "U").reduce((s, m) => s + m.importo, 0));
-  const anyF = filt.q || filt.causale || filt.evento || filt.mese || filt.tipo || filt.conto || !crono;
+  const anyF = filt.q || filt.causale || filt.evento || filt.mese || filt.tipo || filt.conto || filt.alleg || !crono;
+  const ids = new Set(S.mov.map(m => m.id)), nAll = S.alleg.filter(a => ids.has(a.movimento)).length;
   return `<section class="panel">
     <div class="panel-head"><h2>Prima nota ${ANNO}</h2>
-      <div class="actions"><button data-stampa="movimenti">Stampa (Excel)</button>${w ? `<button class="primary" id="btn-new">Nuovo movimento</button>` : ""}</div></div>
+      <div class="actions">${S.me?.is_admin && S.imp.length ? `<button id="btn-import">Importa allegati (${S.imp.length})</button>` : ""}${nAll ? `<button id="btn-zip">Scarica allegati (${nAll})</button>` : ""}<button data-stampa="movimenti">Stampa (Excel)</button>${w ? `<button class="primary" id="btn-new">Nuovo movimento</button>` : ""}</div></div>
     <div class="filters">
       <label for="f-q">Cerca<input id="f-q" type="search" value="${esc(filt.q)}" placeholder="descrizione"></label>
       <label for="f-c">Causale<select id="f-c"><option value="">Tutte</option><option value="-" ${filt.causale === "-" ? "selected" : ""}>Da classificare</option>${Object.keys(PIANO).map(k => `<option ${filt.causale === k ? "selected" : ""}>${k}</option>`).join("")}</select></label>
@@ -711,6 +749,7 @@ function vMovimenti() {
       <label for="f-t">Tipo<select id="f-t"><option value="">Entrate e uscite</option><option value="E" ${filt.tipo === "E" ? "selected" : ""}>Solo entrate</option><option value="U" ${filt.tipo === "U" ? "selected" : ""}>Solo uscite</option></select></label>
       <label for="f-k">Conto<select id="f-k"><option value="">Tutti</option><option value="-" ${filt.conto === "-" ? "selected" : ""}>Non indicato</option>${Object.entries(CONTI).map(([k, n]) => `<option value="${k}" ${filt.conto === k ? "selected" : ""}>${n}</option>`).join("")}</select></label>
       <label for="f-m">Mese<select id="f-m"><option value="">Tutti</option>${MESI.map((n, i) => { const v = String(i + 1).padStart(2, "0"); return `<option value="${v}" ${filt.mese === v ? "selected" : ""}>${n}</option>`; }).join("")}</select></label>
+      <label for="f-a">Allegati<select id="f-a"><option value="">Tutti</option><option value="si" ${filt.alleg === "si" ? "selected" : ""}>Con allegato</option><option value="no" ${filt.alleg === "no" ? "selected" : ""}>Senza allegato</option></select></label>
     </div>
     <p class="muted">${list.length} movimenti · entrate ${fmt(E)} · uscite ${fmt(U)}${crono ? "" : ` · <button class="link" id="btn-crono">Torna all'ordine cronologico</button> per vedere il saldo progressivo`}</p>
     <div class="scroll tall"><table>
@@ -719,7 +758,7 @@ function vMovimenti() {
       ${anyF ? "" : `<tr><td class="muted nowrap">01/01<span class="hs-i">/${ANNO}</span></td><td>Saldo iniziale</td><td class="hs"></td><td class="hs"></td><td class="n hs">${fmt(saldoIniziale())}</td><td class="hs"></td><td class="ss"></td><td class="n">${fmt(saldoIniziale())}</td>${w ? `<td class="hs"></td>` : ""}</tr>`}
       ${list.map(m => { const ev = eventoById(m.evento); return `<tr ${w ? `data-row="edit:${esc(m.id)}"` : ""}>
         <td class="muted nowrap">${dIt(m.data).slice(0, 5)}<span class="hs-i">${dIt(m.data).slice(5)}</span></td>
-        <td>${esc(m.descrizione)}${m.conto ? ` <span class="muted">· ${CONTI[m.conto] || ""}</span>` : ""}${m.rendicontabile ? ` <span class="chip" title="${esc(m.documento || "Da rendicontare al Comune")}">Comune</span>` : ""}${m.causale ? ` <span class="chip ss-i ${m.causale[0] === "B" ? "b" : ""}">${esc(m.causale)}</span>` : ""}</td>
+        <td>${esc(m.descrizione)}${m.conto ? ` <span class="muted">· ${CONTI[m.conto] || ""}</span>` : ""}${m.rendicontabile ? ` <span class="chip" title="${esc(m.documento || "Da rendicontare al Comune")}">Comune</span>` : ""}${(() => { const n = S.alleg.filter(a => a.movimento === m.id).length; return n ? ` <button class="link clip" data-alleg="${esc(m.id)}" title="Apri ${n === 1 ? "l'allegato" : `i ${n} allegati`}" aria-label="Allegati">📎${n > 1 ? n : ""}</button>` : ""; })()}${m.causale ? ` <span class="chip ss-i ${m.causale[0] === "B" ? "b" : ""}">${esc(m.causale)}</span>` : ""}</td>
         <td class="hs">${m.causale ? `<span class="chip ${m.causale[0] === "B" ? "b" : ""}" title="${esc(PIANO[m.causale] || "")}">${esc(m.causale)}</span>` : `<span class="chip wa">Da classificare</span>`}</td>
         <td class="hs">${ev ? esc(ev.nome) : ""}</td>
         <td class="n pos hs">${m.tipo === "E" ? fmt(m.importo) : ""}</td><td class="n neg hs">${m.tipo === "U" ? fmt(m.importo) : ""}</td><td class="n ss ${m.tipo === "E" ? "pos" : "neg"}">${m.tipo === "E" ? "+" : "−"}${fmt(m.importo)}</td>
@@ -730,7 +769,7 @@ function vMovimenti() {
 }
 function bindFilters() {
   const on = (id, key, ev) => { const el = $(id); el.addEventListener(ev, () => { filt[key] = el.value; const pos = el.selectionStart; render(); const n = $(id); n.focus(); if (key === "q" && pos != null) n.setSelectionRange(pos, pos); }); };
-  on("f-q", "q", "input"); on("f-c", "causale", "change"); on("f-e", "evento", "change"); on("f-m", "mese", "change"); on("f-t", "tipo", "change"); on("f-k", "conto", "change");
+  on("f-q", "q", "input"); on("f-c", "causale", "change"); on("f-e", "evento", "change"); on("f-m", "mese", "change"); on("f-t", "tipo", "change"); on("f-k", "conto", "change"); on("f-a", "alleg", "change");
 }
 
 function eventiAnno() { return S.eventi.filter(e => !e.data || Number(e.data.slice(0, 4)) === ANNO); }
@@ -892,8 +931,8 @@ function vUtenti() {
 
 function vRegistro() {
   const AZ = { INSERT: "Creato", UPDATE: "Modificato", DELETE: "Eliminato" };
-  const TB = { movimenti: "Prima nota", eventi: "Eventi", soci: "Soci", utenti: "Utenti", esercizi: "Esercizi e saldi", tesserati: "Tesserati", tessere: "Tessere", adempimenti: "Adempimenti", associazione: "Dati associazione", presidente_privato: "Dati del presidente" };
-  const desc = r => { const d = r.dopo || r.prima || {}; if (r.tabella === "tessere") return `Tessera ${d.anno} · ${nomeP(personaById(d.tesserato_id)) || ""}`; if (r.tabella === "adempimenti") return `${d.titolo} (${d.anno})`; if (r.tabella === "presidente_privato") return "dati personali"; return d.descrizione || d.nome && (d.cognome ? d.cognome + " " + d.nome : d.nome) || d.email || ""; };
+  const TB = { movimenti: "Prima nota", eventi: "Eventi", soci: "Soci", utenti: "Utenti", esercizi: "Esercizi e saldi", tesserati: "Tesserati", tessere: "Tessere", adempimenti: "Adempimenti", associazione: "Dati associazione", presidente_privato: "Dati del presidente", allegati: "Allegati" };
+  const desc = r => { const d = r.dopo || r.prima || {}; if (r.tabella === "tessere") return `Tessera ${d.anno} · ${nomeP(personaById(d.tesserato_id)) || ""}`; if (r.tabella === "adempimenti") return `${d.titolo} (${d.anno})`; if (r.tabella === "presidente_privato") return "dati personali"; if (r.tabella === "allegati") return d.nome; return d.descrizione || d.nome && (d.cognome ? d.cognome + " " + d.nome : d.nome) || d.email || ""; };
   return `<section class="panel"><h2>Registro modifiche</h2><p class="muted">Le ultime ${S.registro.length} operazioni, con chi le ha fatte.</p>
     <div class="scroll tall"><table><thead><tr>${sh("registro", "ts", "Quando")}${sh("registro", "chi", "Chi")}${sh("registro", "sez", "Sezione")}${sh("registro", "op", "Operazione")}<th>Elemento</th></tr></thead>
     <tbody>${sortList("registro", S.registro, { ts: r => r.id, chi: r => r.utente || "", sez: r => TB[r.tabella] || r.tabella, op: r => AZ[r.azione] || r.azione }).map(r => `<tr><td class="muted">${new Date(r.ts).toLocaleString("it-IT", { dateStyle: "short", timeStyle: "short" })}</td><td>${esc(r.utente || "script iniziale")}</td><td>${TB[r.tabella] || esc(r.tabella)}</td><td>${AZ[r.azione] || esc(r.azione)}</td><td>${esc(desc(r))}</td></tr>`).join("")}</tbody></table></div>
@@ -919,6 +958,7 @@ function openMov(m) {
   $("m-eserc").value = m?.esercizio ?? Number($("m-data").value.slice(0, 4)); esercManuale = !!m && m.esercizio !== Number(m.data.slice(0, 4));
   $("m-desc").value = m?.descrizione || ""; $("m-conto").value = m?.conto || "";
   $("m-rend").checked = !!m?.rendicontabile; $("m-doc").value = m?.documento || ""; $("m-doc-l").hidden = !$("m-rend").checked;
+  pendFiles = []; armTogli = null; disegnaAllegMov();
   fillCausali($("m-tipo").value, m?.causale);
   $("m-evento").innerHTML = `<option value="">Nessuno</option>` + S.eventi.map(e => `<option value="${esc(e.id)}" ${e.id === m?.evento ? "selected" : ""}>${esc(e.nome)}</option>`).join("");
   fillVoci(m?.evento || "", m?.voce || "");
@@ -933,6 +973,8 @@ $("m-evento").addEventListener("change", () => fillVoci($("m-evento").value));
 $("m-rend").addEventListener("change", () => { $("m-doc-l").hidden = !$("m-rend").checked; });
 $("mov-del").addEventListener("click", async () => {
   if (!armMov) { armMov = true; $("mov-del").textContent = "Conferma eliminazione"; return; }
+  const files = allegDi(edMov.id).map(a => a.path);
+  if (files.length) { const rm = await sb.storage.from("allegati").remove(files); if (rm.error) { $("mov-err").textContent = errMsg(rm.error); return; } }
   const { error } = await sb.from("movimenti").delete().eq("id", edMov.id);
   if (error) { $("mov-err").textContent = errMsg(error); return; }
   $("dlg-mov").close(); loadAll();
@@ -943,8 +985,14 @@ $("form-mov").addEventListener("submit", async e => {
   if (!(importo > 0)) { $("mov-err").textContent = "Inserisci un importo maggiore di zero."; return; }
   const row = { data: $("m-data").value, esercizio: Number($("m-eserc").value) || Number($("m-data").value.slice(0, 4)), tipo, importo, descrizione: $("m-desc").value.trim(), causale: $("m-causale").value || null, evento: $("m-evento").value || null, voce: $("m-voce").value || null, conto: $("m-conto").value || null, rendicontabile: $("m-rend").checked, documento: $("m-rend").checked ? $("m-doc").value.trim() : "" };
   if (!row.data || !row.descrizione) { $("mov-err").textContent = "Data e descrizione sono obbligatorie."; return; }
-  const { error } = edMov ? await sb.from("movimenti").update(row).eq("id", edMov.id) : await sb.from("movimenti").insert(row);
-  if (error) { $("mov-err").textContent = errMsg(error); return; }
+  const res = edMov ? await sb.from("movimenti").update(row).eq("id", edMov.id) : await sb.from("movimenti").insert(row).select().single();
+  if (res.error) { $("mov-err").textContent = errMsg(res.error); return; }
+  if (!edMov && pendFiles.length) {
+    edMov = res.data; const err = [];
+    for (const f of pendFiles) { $("mov-err").textContent = `Carico ${f.name}…`; try { await caricaAllegato(res.data.id, f); } catch (x) { err.push(f.name); } }
+    pendFiles = [];
+    if (err.length) { $("mov-err").textContent = `Movimento salvato, ma non ho caricato: ${err.join(", ")}. Riprova dalla finestra del movimento.`; disegnaAllegMov(); loadAll(); return; }
+  }
   $("dlg-mov").close(); loadAll();
 });
 
@@ -1786,7 +1834,7 @@ function campiDati(tipo, d, ev, anno) {
 function bottoniModelli(tipo) {
   const ms = TIPI_ADEM[tipo]?.modelli || [];
   if (!ms.length) return "";
-  return `<h3>Genera i documenti Word</h3><div class="actions" style="justify-content:flex-start">${ms.map(([k, n]) => `<button type="button" data-genera="${k}">${n}</button>`).join("")}</div>
+  return `<h3>Genera i documenti Word</h3><div class="actions" style="justify-content:flex-start">${ms.map(([k, n]) => `<button type="button" data-genera="${k}">${n}</button>`).join("")}${tipo === "contributo_rendiconto" && R("prima_nota") ? `<button type="button" data-fascicolo="1">Fascicolo fatture (PDF)</button>` : ""}</div>
   <p class="muted" style="margin:0">Il file si scarica compilato con i dati qui sopra: rivedilo, firmalo e caricalo sul Drive dell'associazione, poi incolla il link e imposta lo stato.${S.me?.is_admin ? "" : " I dati personali del presidente li vede solo l'amministratore: nel file restano vuoti."}</p>`;
 }
 function disegnaDati() {
@@ -1846,6 +1894,14 @@ $("adem-del").addEventListener("click", async () => {
   $("dlg-adem").close(); loadAll();
 });
 $("a-dati").addEventListener("click", async e => {
+  const f = e.target.closest("[data-fascicolo]");
+  if (f) {
+    const testo = f.textContent; f.disabled = true; $("adem-err").textContent = "";
+    try { const a = W("adempimenti") ? await salvaAdem() : edAdem; if (a) { await caricaMovRend(a.anno); await fascicoloFatture(a, f); } }
+    catch (err) { $("adem-err").textContent = "Fascicolo non creato: " + (err?.message || err); }
+    finally { f.disabled = false; f.textContent = testo; }
+    return;
+  }
   const b = e.target.closest("[data-genera]"); if (!b) return;
   const testo = b.textContent; b.disabled = true; b.textContent = "Preparo il file…"; $("adem-err").textContent = "";
   try {
@@ -1924,6 +1980,191 @@ $("form-assoc").addEventListener("submit", async e => {
   $("dlg-assoc").close(); loadAll();
 });
 
+// ---------- allegati ----------
+const allegDi = id => S.alleg.filter(a => a.movimento === id);
+const sanifica = n => n.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^\w.\-]+/g, "_").slice(-80);
+const kb = n => n >= 1048576 ? `${(n / 1048576).toFixed(1).replace(".", ",")} MB` : `${Math.max(1, Math.round(n / 1024))} KB`;
+async function apriAllegato(a, errEl) {
+  const win = window.open("", "_blank");
+  const { data, error } = await sb.storage.from("allegati").createSignedUrl(a.path, 600);
+  if (error) { win?.close(); const m = "Non riesco ad aprire l'allegato: " + errMsg(error); if (errEl) errEl.textContent = m; else { S.error = m; render(); } return; }
+  if (win) win.location.href = data.signedUrl; else location.href = data.signedUrl;
+}
+async function riduciImmagine(f) {
+  if (!/^image\/(jpeg|png|webp)$/.test(f.type) || f.size < 1200000 || !window.createImageBitmap) return f;
+  try {
+    const bmp = await createImageBitmap(f), s = Math.min(1, 2000 / Math.max(bmp.width, bmp.height));
+    const c = document.createElement("canvas"); c.width = Math.round(bmp.width * s); c.height = Math.round(bmp.height * s);
+    c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+    const b = await new Promise(r => c.toBlob(r, "image/jpeg", 0.82));
+    return b && b.size < f.size ? new File([b], f.name.replace(/\.\w+$/, "") + ".jpg", { type: "image/jpeg" }) : f;
+  } catch { return f; }
+}
+async function caricaAllegato(movId, file, riduci = true) {
+  if (riduci) file = await riduciImmagine(file);
+  if (file.size > 20971520) throw new Error(`${file.name} supera i 20 MB`);
+  const path = `${movId}/${(crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36))}-${sanifica(file.name)}`;
+  const up = await sb.storage.from("allegati").upload(path, file, { contentType: file.type || "application/octet-stream" });
+  if (up.error) throw up.error;
+  const r = await sb.from("allegati").insert({ movimento: movId, path, nome: file.name, mime: file.type || "", dimensione: file.size }).select().single();
+  if (r.error) { await sb.storage.from("allegati").remove([path]); throw r.error; }
+  S.alleg.push(r.data); return r.data;
+}
+async function eliminaAllegato(a) {
+  const r = await sb.storage.from("allegati").remove([a.path]); if (r.error) throw r.error;
+  const d = await sb.from("allegati").delete().eq("id", a.id); if (d.error) throw d.error;
+  S.alleg = S.alleg.filter(x => x.id !== a.id);
+}
+function voceAlleg(a, canDel) {
+  return `<li><button type="button" class="link" data-apri="${esc(a.id)}">📎 ${esc(a.nome)}</button> <span class="muted">${kb(a.dimensione)}</span>${canDel ? ` <button type="button" class="link danger-link" data-togli="${esc(a.id)}">Togli</button>` : ""}</li>`;
+}
+// nella finestra del movimento
+let pendFiles = [], armTogli = null;
+function disegnaAllegMov() {
+  const xs = edMov ? allegDi(edMov.id) : [];
+  $("m-alleg").innerHTML = xs.map(a => voceAlleg(a, true)).join("") + pendFiles.map((f, i) => `<li>📎 ${esc(f.name)} <span class="muted">${kb(f.size)} · si carica al salvataggio</span> <button type="button" class="link danger-link" data-pend="${i}">Togli</button></li>`).join("") || `<li class="muted">Nessun allegato.</li>`;
+}
+$("m-file").addEventListener("change", async () => {
+  const files = [...$("m-file").files]; $("m-file").value = "";
+  if (!files.length) return;
+  if (!edMov) { pendFiles.push(...files); disegnaAllegMov(); return; }
+  $("mov-err").textContent = "";
+  for (const f of files) {
+    $("m-alleg").insertAdjacentHTML("beforeend", `<li class="muted">Carico ${esc(f.name)}…</li>`);
+    try { await caricaAllegato(edMov.id, f); } catch (err) { $("mov-err").textContent = "Allegato non caricato: " + (err?.message || errMsg(err)); }
+  }
+  disegnaAllegMov(); render();
+});
+$("m-alleg").addEventListener("click", async e => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.pend != null) { pendFiles.splice(Number(b.dataset.pend), 1); disegnaAllegMov(); return; }
+  const a = S.alleg.find(x => x.id === (b.dataset.apri || b.dataset.togli)); if (!a) return;
+  if (b.dataset.apri) return apriAllegato(a, $("mov-err"));
+  if (armTogli !== a.id) { armTogli = a.id; b.textContent = "Conferma"; return; }
+  try { await eliminaAllegato(a); armTogli = null; disegnaAllegMov(); render(); } catch (err) { $("mov-err").textContent = errMsg(err); }
+});
+// consultazione (anche in sola lettura)
+let allegMovCorr = null;
+function mostraAllegati(movId) {
+  const xs = allegDi(movId); if (!xs.length) return;
+  if (xs.length === 1) return apriAllegato(xs[0]);
+  allegMovCorr = movId; const m = S.mov.find(x => x.id === movId);
+  $("alleg-title").textContent = m ? `Allegati: ${m.descrizione}` : "Allegati";
+  $("alleg-list").innerHTML = xs.map(a => voceAlleg(a, false)).join(""); $("alleg-err").textContent = "";
+  $("dlg-alleg").showModal();
+}
+$("alleg-list").addEventListener("click", e => { const b = e.target.closest("[data-apri]"); if (b) apriAllegato(S.alleg.find(x => x.id === b.dataset.apri), $("alleg-err")); });
+
+// scarica tutti gli allegati dell'anno in un .zip
+async function scaricaZip(btn) {
+  const movs = new Map(S.mov.map(m => [m.id, m])), xs = S.alleg.filter(a => movs.has(a.movimento));
+  if (!xs.length) return;
+  const testo = btn.textContent; btn.disabled = true;
+  try {
+    await loadDocx(); const zip = new window.PizZip(), usati = new Set();
+    for (let i = 0; i < xs.length; i++) {
+      btn.textContent = `Scarico ${i + 1} di ${xs.length}…`;
+      const a = xs[i], m = movs.get(a.movimento);
+      const { data, error } = await sb.storage.from("allegati").download(a.path); if (error) throw error;
+      let nome = `${m.data} ${sanifica(m.descrizione).slice(0, 50)} - ${sanifica(a.nome)}`, k = 2;
+      while (usati.has(nome)) nome = nome.replace(/(\.\w+)?$/, ` (${k++})$1`); usati.add(nome);
+      zip.file(nome, await data.arrayBuffer());
+    }
+    scaricaBlob(zip.generate({ type: "blob", mimeType: "application/zip" }), `Allegati prima nota Alkimia ${ANNO}.zip`);
+  } catch (err) { S.error = "Zip non creato: " + (err?.message || errMsg(err)); render(); }
+  finally { btn.disabled = false; btn.textContent = testo; }
+}
+function scaricaBlob(blob, nome) {
+  const url = URL.createObjectURL(blob), link = document.createElement("a");
+  link.href = url; link.download = nome; document.body.appendChild(link); link.click(); link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
+
+// fascicolo PDF delle fatture da rendicontare
+let pdfLibP = null;
+function loadPdfLib() {
+  if (window.PDFLib) return Promise.resolve();
+  return pdfLibP ||= new Promise((ok, ko) => { const sc = document.createElement("script"); sc.src = "https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"; sc.onload = ok; sc.onerror = () => { pdfLibP = null; ko(new Error("libreria PDF non caricata")); }; document.head.appendChild(sc); });
+}
+async function fascicoloFatture(a, btn) {
+  await loadPdfLib();
+  const { PDFDocument } = window.PDFLib, out = await PDFDocument.create();
+  const U = ademMov.filter(m => m.tipo === "U"), mancano = [], saltati = [];
+  for (const m of U) {
+    const xs = S.alleg.filter(x => x.movimento === m.id);
+    if (!xs.length) { mancano.push(m); continue; }
+    for (const x of xs) {
+      btn.textContent = `Aggiungo ${x.nome}…`;
+      const { data, error } = await sb.storage.from("allegati").download(x.path); if (error) throw error;
+      const buf = await data.arrayBuffer(), tipo = x.mime || data.type || "";
+      try {
+        if (tipo === "application/pdf" || /\.pdf$/i.test(x.nome)) {
+          const src = await PDFDocument.load(buf, { ignoreEncryption: true });
+          (await out.copyPages(src, src.getPageIndices())).forEach(p => out.addPage(p));
+        } else if (/^image\/(jpeg|png)$/.test(tipo)) {
+          const img = tipo === "image/png" ? await out.embedPng(buf) : await out.embedJpg(buf);
+          const W_ = 595.28, H_ = 841.89, s = Math.min((W_ - 60) / img.width, (H_ - 60) / img.height, 1);
+          const p = out.addPage([W_, H_]); p.drawImage(img, { x: (W_ - img.width * s) / 2, y: (H_ - img.height * s) / 2, width: img.width * s, height: img.height * s });
+        } else saltati.push(x.nome);
+      } catch { saltati.push(x.nome); }
+    }
+  }
+  if (out.getPageCount()) scaricaBlob(new Blob([await out.save()], { type: "application/pdf" }), `Fatture rendicontazione Alkimia ${a.anno}.pdf`);
+  const note = [];
+  if (!out.getPageCount()) note.push("Nessuna fattura allegata ai movimenti da rendicontare.");
+  if (mancano.length) note.push(`Senza allegato: ${mancano.map(m => `${dIt(m.data)} ${m.descrizione}`).join("; ")}.`);
+  if (saltati.length) note.push(`Non inseriti (formato non PDF/immagine): ${saltati.join(", ")}.`);
+  $("adem-err").textContent = note.join(" ");
+}
+
+// importazione guidata dei file già esistenti
+let impFiles = new Map(), impMov = new Map();
+async function openImport() {
+  impFiles = new Map(); $("imp-err").textContent = ""; $("imp-stato").textContent = "";
+  const ids = [...new Set(S.imp.map(r => r.movimento).filter(Boolean))];
+  const r = ids.length ? await sb.from("movimenti").select("id,data,tipo,importo,descrizione").in("id", ids) : { data: [] };
+  impMov = new Map((r.data || []).map(m => [m.id, m]));
+  disegnaImport(true); $("dlg-import").showModal();
+}
+function disegnaImport(iniz) {
+  const prima = iniz ? null : new Map([...$("imp-list").querySelectorAll("[data-imp]")].map(c => [c.dataset.imp, c.checked]));
+  const rows = [...S.imp].sort((a, b) => (impMov.get(a.movimento)?.data || "").localeCompare(impMov.get(b.movimento)?.data || ""));
+  $("imp-list").innerHTML = `<div class="scroll"><table><thead><tr><th></th><th>File</th><th>Movimento</th><th>File scelto</th></tr></thead><tbody>${rows.map(r => {
+    const m = impMov.get(r.movimento), f = impFiles.get(r.nome_file), on = prima ? prima.get(r.id) : r.certezza === "sicuro";
+    return `<tr><td><input type="checkbox" data-imp="${esc(r.id)}" ${on ? "checked" : ""} aria-label="Importa ${esc(r.nome_file)}"></td>
+      <td>${esc(r.cartella ? r.cartella + "/" : "")}<strong>${esc(r.nome_file)}</strong><br><span class="muted">${esc(r.nota)}</span>${r.certezza === "probabile" ? ` <span class="chip wa">Da verificare</span>` : ""}</td>
+      <td>${m ? `${dIt(m.data)} · ${esc(m.descrizione)} · <span class="${m.tipo === "E" ? "pos" : "neg"}">${fmt(m.importo)}</span>` : `<span class="muted">movimento non trovato</span>`}</td>
+      <td class="nowrap">${f ? `<span class="chip ok">Trovato</span>` : `<span class="chip">Da scegliere</span>`}</td></tr>`; }).join("")}</tbody></table></div>`;
+}
+function aggiungiImpFiles(list) {
+  for (const f of list) impFiles.set(f.name, f);
+  const trovati = S.imp.filter(r => impFiles.has(r.nome_file)).length;
+  $("imp-stato").textContent = `${trovati} file su ${S.imp.length} trovati tra quelli scelti.`;
+  disegnaImport(false);
+}
+$("imp-dir").addEventListener("change", () => { aggiungiImpFiles([...$("imp-dir").files]); $("imp-dir").value = ""; });
+$("imp-files").addEventListener("change", () => { aggiungiImpFiles([...$("imp-files").files]); $("imp-files").value = ""; });
+$("form-import").addEventListener("submit", async e => {
+  e.preventDefault(); $("imp-err").textContent = "";
+  const sel = [...$("imp-list").querySelectorAll("[data-imp]:checked")].map(c => S.imp.find(r => r.id === c.dataset.imp)).filter(r => r && r.movimento);
+  const daFare = sel.filter(r => impFiles.has(r.nome_file));
+  if (!daFare.length) { $("imp-err").textContent = sel.length ? "Scegli prima i file o la cartella: nessun file spuntato è stato trovato." : "Nessun file spuntato."; return; }
+  $("imp-go").disabled = true; let ok = 0; const errori = [];
+  for (const r of daFare) {
+    $("imp-stato").textContent = `Carico ${ok + errori.length + 1} di ${daFare.length}: ${r.nome_file}`;
+    try {
+      await caricaAllegato(r.movimento, impFiles.get(r.nome_file), false);
+      const u = await sb.from("allegati_import").update({ importato: true }).eq("id", r.id); if (u.error) throw u.error;
+      S.imp = S.imp.filter(x => x.id !== r.id); ok++;
+    } catch (err) { errori.push(`${r.nome_file}: ${err?.message || errMsg(err)}`); }
+  }
+  $("imp-go").disabled = false;
+  $("imp-stato").textContent = `Caricati ${ok} file.${sel.length > daFare.length ? ` ${sel.length - daFare.length} spuntati non trovati tra i file scelti.` : ""}`;
+  if (errori.length) $("imp-err").textContent = errori.join(" · ");
+  disegnaImport(false); render();
+  if (!S.imp.length) setTimeout(() => $("dlg-import").close(), 1200);
+});
+
 // ---------- click ----------
 document.addEventListener("click", async e => {
   const row = e.target.closest("tr[data-row]");
@@ -1931,6 +2172,9 @@ document.addEventListener("click", async e => {
   const t = e.target.closest("button"); if (!t || t.closest("dialog")) return;
   if (t.id === "btn-logout") { await sb.auth.signOut(); login = { step: "email", email: "", msg: "" }; }
   else if (t.id === "btn-new") openMov();
+  else if (t.dataset.alleg) mostraAllegati(t.dataset.alleg);
+  else if (t.id === "btn-zip") scaricaZip(t);
+  else if (t.id === "btn-import") openImport();
   else if (t.dataset.edit) openMov(S.mov.find(m => m.id === t.dataset.edit));
   else if (t.id === "btn-newev") openEv();
   else if (t.dataset.editev) { e.preventDefault(); openEv(eventoById(t.dataset.editev)); }
