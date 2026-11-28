@@ -70,7 +70,7 @@ tr.total td { font-weight: 600; border-top: 2px solid var(--ink); }
 .muted { color: var(--muted); }
 .pos { color: var(--good); }
 .neg { color: var(--bad); }
-.chip { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; background: var(--accent-soft); color: var(--accent); white-space: nowrap; }
+.chip { display: inline-block; border: 1px solid transparent; padding: 1px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; background: var(--accent-soft); color: var(--accent); white-space: nowrap; }
 .chip.b { background: transparent; border: 1px solid var(--line); color: var(--brass); }
 .chip.ok { background: transparent; border: 1px solid var(--good); color: var(--good); }
 .chip.ko { background: transparent; border: 1px solid var(--bad); color: var(--bad); }
@@ -880,8 +880,8 @@ function vRendiconto() {
   return `<section class="panel">
     <div class="panel-head"><h2>Rendiconto per cassa ${esc(r.anno || "")}</h2><div class="actions"><span class="muted">${ANNO === new Date().getFullYear() ? "dal 01/01 a oggi" : "01/01 – 31/12"}</span><button data-stampa="rendiconto">Stampa (Excel)</button></div></div>
     <div class="grid2">
-      <div class="scroll"><table><thead><tr><th colspan="2">Proventi</th><th class="n">Importo</th></tr></thead><tbody>${A.map(row).join("")}${"<tr class=\"fill\"><td>&nbsp;</td><td></td><td></td></tr>".repeat(Math.max(0, B.length - A.length))}<tr class="total"><td></td><td>Totale proventi</td><td class="n">${fmt(E)}</td></tr></tbody></table></div>
-      <div class="scroll"><table><thead><tr><th colspan="2">Oneri</th><th class="n">Importo</th></tr></thead><tbody>${B.map(row).join("")}${"<tr class=\"fill\"><td>&nbsp;</td><td></td><td></td></tr>".repeat(Math.max(0, A.length - B.length))}<tr class="total"><td></td><td>Totale oneri</td><td class="n">${fmt(U)}</td></tr></tbody></table></div>
+      <div class="scroll"><table><thead><tr><th colspan="2">Proventi</th><th class="n">Importo</th></tr></thead><tbody>${A.map(row).join("")}${"<tr class=\"fill\"><td><span class=\"chip\" style=\"visibility:hidden\">&nbsp;</span></td><td></td><td></td></tr>".repeat(Math.max(0, B.length - A.length))}<tr class="total"><td></td><td>Totale proventi</td><td class="n">${fmt(E)}</td></tr></tbody></table></div>
+      <div class="scroll"><table><thead><tr><th colspan="2">Oneri</th><th class="n">Importo</th></tr></thead><tbody>${B.map(row).join("")}${"<tr class=\"fill\"><td><span class=\"chip\" style=\"visibility:hidden\">&nbsp;</span></td><td></td><td></td></tr>".repeat(Math.max(0, A.length - B.length))}<tr class="total"><td></td><td>Totale oneri</td><td class="n">${fmt(U)}</td></tr></tbody></table></div>
     </div>
     <div class="scroll"><table>
       <tr class="total"><td>${diff >= 0 ? "Avanzo" : "Disavanzo"} di gestione</td><td class="n ${diff >= 0 ? "pos" : "neg"}">${fmt(diff)}</td></tr>
