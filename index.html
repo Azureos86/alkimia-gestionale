@@ -391,17 +391,20 @@ pre.diff { margin: 0; white-space: pre-wrap; font-size: 12px; color: var(--muted
 
 <dialog id="dlg-rimb">
   <form id="form-rimb" method="dialog">
-    <h2 id="rimb-title">Nuova spesa anticipata</h2>
+    <h2 id="rimb-title">Nuova partita aperta</h2>
     <div class="form-grid">
-      <label for="rb-persona" class="full">Chi l'ha pagata<input id="rb-persona" type="text" list="rb-persone" required maxlength="120" placeholder="Cognome Nome" autocomplete="off"></label>
+      <label for="rb-verso" class="full">Tipo<select id="rb-verso">
+        <option value="da_restituire">Da restituire: una persona ha anticipato una spesa per Alkimia</option>
+        <option value="da_incassare">Da incassare: una persona ha soldi di Alkimia da versare</option></select></label>
+      <label for="rb-persona" class="full"><span id="rb-persona-l">Chi ha pagato</span><input id="rb-persona" type="text" list="rb-persone" required maxlength="120" placeholder="Cognome Nome" autocomplete="off"></label>
       <datalist id="rb-persone"></datalist>
-      <label for="rb-data">Data della spesa<input id="rb-data" type="date" required></label>
+      <label for="rb-data"><span id="rb-data-l">Data della spesa</span><input id="rb-data" type="date" required></label>
       <label for="rb-importo">Importo €<input id="rb-importo" type="number" step="0.01" min="0.01" required inputmode="decimal"></label>
-      <label for="rb-desc" class="full">Descrizione<input id="rb-desc" type="text" required maxlength="200" placeholder="es. Materiale per allestimento"></label>
+      <label for="rb-desc" class="full">Descrizione<input id="rb-desc" type="text" required maxlength="200"></label>
       <label for="rb-causale">Codice<select id="rb-causale"></select></label>
       <label for="rb-evento">Evento<select id="rb-evento"></select></label>
       <label for="rb-note" class="full">Note<input id="rb-note" type="text" maxlength="300"></label>
-      <div class="full alleg-box"><span class="lbl">Scontrino o ricevuta</span><ul id="rb-alleg" class="alleg-list"></ul>
+      <div class="full alleg-box"><span class="lbl">Scontrino, ricevuta o altro documento</span><ul id="rb-alleg" class="alleg-list"></ul>
         <label class="file-btn" for="rb-file" id="rb-file-l">Aggiungi allegato<input id="rb-file" type="file" multiple accept="application/pdf,image/*,.doc,.docx,.xls,.xlsx,.odt,.ods"></label></div>
     </div>
     <p class="muted" id="rb-info"></p>
@@ -416,16 +419,16 @@ pre.diff { margin: 0; white-space: pre-wrap; font-size: 12px; color: var(--muted
 
 <dialog id="dlg-rimborsa">
   <form id="form-rimborsa" method="dialog">
-    <h2 id="rimborsa-title">Rimborsa</h2>
+    <h2 id="rimborsa-title">Chiudi partite</h2>
     <div id="rimborsa-list"></div>
     <div class="form-grid">
-      <label for="rs-conto">Pagato da<select id="rs-conto"></select></label>
-      <label for="rs-data">Data del rimborso<input id="rs-data" type="date" required></label>
+      <label for="rs-conto"><span id="rs-conto-l">Pagato da</span><select id="rs-conto"></select></label>
+      <label for="rs-data"><span id="rs-data-l">Data</span><input id="rs-data" type="date" required></label>
       <label for="rs-eserc" class="full">Esercizio<select id="rs-eserc"></select></label>
     </div>
-    <p class="muted" style="margin:0">Per ogni spesa viene creato un movimento in prima nota con il suo codice, l'evento e gli allegati.</p>
+    <p class="muted" style="margin:0" id="rs-info"></p>
     <p class="err" id="rimborsa-err"></p>
-    <div class="actions"><button type="button" data-close>Annulla</button><button type="submit" class="primary" id="rimborsa-go">Conferma rimborso</button></div>
+    <div class="actions"><button type="button" data-close>Annulla</button><button type="submit" class="primary" id="rimborsa-go">Conferma</button></div>
   </form>
 </dialog>
 
@@ -588,8 +591,8 @@ async function loadAll() {
     jobs.push(sb.from("tesserati").select("*").order("cognome").order("nome").then(r => { if (r.error) throw r.error; S.tesserati = r.data; }));
     jobs.push(sb.from("tessere").select("*").order("anno").order("numero").then(r => { if (r.error) throw r.error; S.tessere = r.data.map(t => ({ ...t, importo: t.importo == null ? null : Number(t.importo) })); }));
   }
-  if (R("prima_nota")) jobs.push(sb.from("rimborsi").select("*").order("data").then(r => { if (r.error) throw r.error; S.rimb = r.data; }));
-  if (R("prima_nota")) jobs.push(sb.from("allegati").select("id,movimento,rimborso,path,nome,mime,dimensione").then(r => { if (r.error) throw r.error; S.alleg = r.data; }));
+  if (R("prima_nota")) jobs.push(sb.from("partite").select("*").order("data").then(r => { if (r.error) throw r.error; S.rimb = r.data; }));
+  if (R("prima_nota")) jobs.push(sb.from("allegati").select("id,movimento,partita,path,nome,mime,dimensione").then(r => { if (r.error) throw r.error; S.alleg = r.data; }));
   else S.alleg = [];
   if (S.me?.is_admin) jobs.push(sb.from("allegati_import").select("*").eq("importato", false).then(r => { if (r.error) throw r.error; S.imp = r.data; }));
   if (R("adempimenti")) {
@@ -645,7 +648,7 @@ function views() {
   const v = [];
   if (R("rendiconto")) v.push(["cruscotto", "Cruscotto"]);
   if (R("prima_nota")) v.push(["movimenti", "Prima nota"]);
-  if (R("prima_nota")) v.push(["rimborsi", "Rimborsi"]);
+  if (R("prima_nota")) v.push(["partite", "Partite aperte"]);
   if (R("eventi")) v.push(["eventi", "Eventi"]);
   if (R("tessere")) v.push(["tessere", "Tessere"]);
   if (R("adempimenti")) v.push(["adempimenti", "Adempimenti"]);
@@ -668,13 +671,13 @@ function render() {
   $("anno-sel").addEventListener("change", e => setAnno(Number(e.target.value)));
   let html = S.error ? `<p class="notice bad">${esc(S.error)}</p>` : "";
   if (!v) { app.innerHTML = html + `<section class="panel"><p>Il tuo utente non ha ancora moduli abilitati.</p></section>`; return; }
-  html += ({ cruscotto: vCruscotto, movimenti: vMovimenti, eventi: vEventi, rendiconto: vRendiconto, soci: vSoci, tessere: vTessere, adempimenti: vAdempimenti, rimborsi: vRimborsi, utenti: vUtenti, registro: vRegistro })[v]();
+  html += ({ cruscotto: vCruscotto, movimenti: vMovimenti, eventi: vEventi, rendiconto: vRendiconto, soci: vSoci, tessere: vTessere, adempimenti: vAdempimenti, partite: vPartite, utenti: vUtenti, registro: vRegistro })[v]();
   app.innerHTML = html;
   tooltipCodici(app);
   if (v === "movimenti") bindFilters();
   if (v === "tessere") bindTessere();
   if (v === "adempimenti") bindAdem();
-  if (v === "rimborsi") bindRimb();
+  if (v === "partite") bindRimb();
   if (v === "soci") { const q = $("s-q"); q.addEventListener("input", () => { sociQ = q.value; const pos = q.selectionStart; render(); const n = $("s-q"); n.focus(); n.setSelectionRange(pos, pos); }); }
 }
 
@@ -857,7 +860,7 @@ function vEventi() {
       <div class="kv"><div><span>Entrate</span><span class="pos">${fmt(st.E)}</span></div><div><span>Uscite</span><span class="neg">${fmt(st.U)}</span></div><div><span>Risultato</span><span class="${st.diff >= 0 ? "pos" : "neg"}">${fmt(st.diff)}</span></div>${hasPrev ? `<div><span>Risultato previsto</span><span class="${st.prevEnt - st.prevTot >= 0 ? "pos" : "neg"}">${fmt(st.prevEnt - st.prevTot)}</span></div>` : ""}${st.prevEnt ? `<div><span>Da incassare</span><span>${fmt(resE)}</span></div>` : ""}${st.prevTot ? `<div><span>Da spendere</span><span>${fmt(res)}</span></div>` : ""}</div></summary>
       <div class="ev-body">
       ${ev.note ? `<p class="muted">${esc(ev.note)}</p>` : ""}
-      ${(() => { if (!R("prima_nota")) return ""; const xs = (S.rimb || []).filter(r => r.evento === ev.id && r.stato === "da_rimborsare"); if (!xs.length) return ""; return `<p class="ev-adem"><span class="chip wa">Da rimborsare ${fmt(r2(xs.reduce((a, r) => a + Number(r.importo), 0)))}</span> <a href="#rimborsi">${xs.length} spes${xs.length === 1 ? "a anticipata" : "e anticipate"}</a></p>`; })()}
+      ${(() => { if (!R("prima_nota")) return ""; const xs = (S.rimb || []).filter(r => r.evento === ev.id && r.stato === "aperta"); if (!xs.length) return ""; const t = v => r2(xs.filter(r => r.verso === v).reduce((a, r) => a + Number(r.importo), 0)); const dr = t("da_restituire"), di = t("da_incassare"); return `<p class="ev-adem">${dr ? `<span class="chip wa">Da restituire ${fmt(dr)}</span>` : ""}${di ? ` <span class="chip ok">Da incassare ${fmt(di)}</span>` : ""} <a href="#partite">Partite aperte</a></p>`; })()}
       ${(() => { if (!R("adempimenti")) return ""; const xs = S.adem.filter(a => a.evento === ev.id); if (!xs.length) return ""; const ok = xs.filter(a => ST_CHIUSI.has(a.stato)).length; return `<p class="ev-adem"><span class="chip ${ok === xs.length ? "ok" : "wa"}">Adempimenti ${ok}/${xs.length}</span> <a href="#adempimenti">Vedi gli adempimenti</a></p>`; })()}
       ${st.vociE.length ? prevTable("Entrate previste", st.vociE, st.prevEnt, st.E, resE, st.fuoriE, true) : ""}
       ${st.vociU.length ? prevTable("Spese previste", st.vociU, st.prevTot, st.U, res, st.fuori, false) : ""}
@@ -987,7 +990,7 @@ function vUtenti() {
 
 function vRegistro() {
   const AZ = { INSERT: "Creato", UPDATE: "Modificato", DELETE: "Eliminato" };
-  const TB = { movimenti: "Prima nota", eventi: "Eventi", soci: "Soci", utenti: "Utenti", esercizi: "Esercizi e saldi", tesserati: "Tesserati", tessere: "Tessere", adempimenti: "Adempimenti", associazione: "Dati associazione", presidente_privato: "Dati del presidente", allegati: "Allegati", rimborsi: "Rimborsi" };
+  const TB = { movimenti: "Prima nota", eventi: "Eventi", soci: "Soci", utenti: "Utenti", esercizi: "Esercizi e saldi", tesserati: "Tesserati", tessere: "Tessere", adempimenti: "Adempimenti", associazione: "Dati associazione", presidente_privato: "Dati del presidente", allegati: "Allegati", partite: "Partite aperte" };
   const desc = r => { const d = r.dopo || r.prima || {}; if (r.tabella === "tessere") return `Tessera ${d.anno} · ${nomeP(personaById(d.tesserato_id)) || ""}`; if (r.tabella === "adempimenti") return `${d.titolo} (${d.anno})`; if (r.tabella === "presidente_privato") return "dati personali"; if (r.tabella === "allegati") return d.nome; return d.descrizione || d.nome && (d.cognome ? d.cognome + " " + d.nome : d.nome) || d.email || ""; };
   return `<section class="panel"><h2>Registro modifiche</h2><p class="muted">Le ultime ${S.registro.length} operazioni, con chi le ha fatte.</p>
     <div class="scroll tall"><table><thead><tr>${sh("registro", "ts", "Quando")}${sh("registro", "chi", "Chi")}${sh("registro", "sez", "Sezione")}${sh("registro", "op", "Operazione")}<th>Elemento</th></tr></thead>
@@ -1029,7 +1032,7 @@ $("m-evento").addEventListener("change", () => fillVoci($("m-evento").value));
 $("m-rend").addEventListener("change", () => { $("m-doc-l").hidden = !$("m-rend").checked; });
 $("mov-del").addEventListener("click", async () => {
   if (!armMov) { armMov = true; $("mov-del").textContent = "Conferma eliminazione"; return; }
-  const files = allegDi(edMov.id).filter(a => !a.rimborso).map(a => a.path);
+  const files = allegDi(edMov.id).filter(a => !a.partita).map(a => a.path);
   if (files.length) { const rm = await sb.storage.from("allegati").remove(files); if (rm.error) { $("mov-err").textContent = errMsg(rm.error); return; } }
   const { error } = await sb.from("movimenti").delete().eq("id", edMov.id);
   if (error) { $("mov-err").textContent = errMsg(error); return; }
@@ -2248,87 +2251,99 @@ document.addEventListener("click", e => {
   clearTimeout(tipTimer); tipTimer = setTimeout(() => { tipBox?.remove(); tipBox = null; }, 3500);
 }, true);
 
-// ---------- rimborsi (spese anticipate da soci e tesserati) ----------
+// ---------- partite aperte (soldi in sospeso tra Alkimia e una persona) ----------
 const rsel = new Set();
-const daRimb = () => S.rimb.filter(r => r.stato === "da_rimborsare");
-function vRimborsi() {
-  const w = W("prima_nota"), pend = sortList("rimb", daRimb(), { data: r => r.data, persona: r => r.persona, descrizione: r => r.descrizione, importo: r => Number(r.importo) });
+const VERSO = { da_restituire: { nome: "Da restituire", chiudi: "Rimborsa", segno: "neg" }, da_incassare: { nome: "Da incassare", chiudi: "Incassa", segno: "pos" } };
+const aperte = () => S.rimb.filter(r => r.stato === "aperta");
+function vPartite() {
+  const w = W("prima_nota"), pend = sortList("rimb", aperte(), { data: r => r.data, persona: r => r.persona, descrizione: r => r.descrizione, importo: r => Number(r.importo), verso: r => r.verso });
   for (const id of [...rsel]) if (!pend.some(r => r.id === id)) rsel.delete(id);
+  const somma = xs => r2(xs.reduce((s, r) => s + Number(r.importo), 0));
+  const totR = somma(pend.filter(r => r.verso === "da_restituire")), totI = somma(pend.filter(r => r.verso === "da_incassare"));
   const perPers = new Map();
-  for (const r of pend) { const x = perPers.get(r.persona) || { n: 0, tot: 0 }; x.n++; x.tot = r2(x.tot + Number(r.importo)); perPers.set(r.persona, x); }
-  const tot = r2(pend.reduce((s, r) => s + Number(r.importo), 0));
-  const fatti = S.rimb.filter(r => r.stato === "rimborsato" && r.data_rimborso && Number(r.data_rimborso.slice(0, 4)) === ANNO).sort((a, b) => b.data_rimborso.localeCompare(a.data_rimborso));
-  const clip = r => { const n = S.alleg.filter(a => a.rimborso === r.id).length; return n ? ` <span class="muted" title="${n} allegat${n === 1 ? "o" : "i"}">📎${n > 1 ? n : ""}</span>` : ""; };
+  for (const r of pend) { const x = perPers.get(r.persona) || { da_restituire: 0, da_incassare: 0, n: 0 }; x[r.verso] = r2(x[r.verso] + Number(r.importo)); x.n++; perPers.set(r.persona, x); }
+  const chiuse = S.rimb.filter(r => r.stato === "chiusa" && r.data_chiusura && Number(r.data_chiusura.slice(0, 4)) === ANNO).sort((a, b) => b.data_chiusura.localeCompare(a.data_chiusura));
+  const clip = r => { const n = S.alleg.filter(a => a.partita === r.id).length; return n ? ` <span class="muted" title="${n} allegat${n === 1 ? "o" : "i"}">📎${n > 1 ? n : ""}</span>` : ""; };
   const chipC = c => c ? `<span class="chip ${c[0] === "B" ? "b" : ""}">${esc(c)}</span>` : `<span class="chip wa">Da classificare</span>`;
+  const chipV = v => `<span class="chip ${v === "da_restituire" ? "ko" : "ok"}">${VERSO[v].nome}</span>`;
   return `<section class="panel">
-    <div class="panel-head"><h2>Rimborsi</h2><div class="actions">${w ? `<button class="primary" id="btn-newrimb">Nuova spesa anticipata</button>` : ""}</div></div>
-    <p class="muted">Spese pagate da soci o tesserati per conto di Alkimia. Restano qui finché non le rimborsi: al rimborso diventano movimenti di prima nota.</p>
-    <div class="kv"><div><span>Da rimborsare</span><span class="${tot ? "neg" : ""}">${fmt(tot)}</span></div><div><span>Spese in attesa</span><span>${pend.length}</span></div><div><span>Persone</span><span>${perPers.size}</span></div></div>
-    ${perPers.size ? `<div class="rimb-pers">${[...perPers].sort((a, b) => a[0].localeCompare(b[0])).map(([p, x]) => `<div class="rimb-p"><strong>${esc(p)}</strong> <span class="neg">${fmt(x.tot)}</span> <span class="muted">· ${x.n} spes${x.n === 1 ? "a" : "e"}</span>${w ? ` <button class="link" data-rsel-pers="${esc(p)}">Seleziona</button>` : ""}</div>`).join("")}</div>` : ""}
-    ${pend.length ? `<div class="scroll tall"><table><thead><tr>${w ? `<th></th>` : ""}${sh("rimb", "data", "Data")}${sh("rimb", "persona", "Chi")}${sh("rimb", "descrizione", "Spesa")}<th class="hs">Codice</th>${sh("rimb", "importo", "Importo", "n")}${w ? "<th></th>" : ""}</tr></thead><tbody>
+    <div class="panel-head"><h2>Partite aperte</h2><div class="actions">${w ? `<button class="primary" id="btn-newrimb">Nuova partita</button>` : ""}</div></div>
+    <p class="muted">Soldi in sospeso tra Alkimia e una persona: spese anticipate da restituire, o incassi che qualcuno deve ancora versare. Quando le chiudi diventano movimenti di prima nota.</p>
+    <div class="kv"><div><span>Da restituire</span><span class="${totR ? "neg" : ""}">${fmt(totR)}</span></div><div><span>Da incassare</span><span class="${totI ? "pos" : ""}">${fmt(totI)}</span></div><div><span>Partite aperte</span><span>${pend.length}</span></div></div>
+    ${perPers.size ? `<div class="rimb-pers">${[...perPers].sort((a, b) => a[0].localeCompare(b[0])).map(([p, x]) => `<div class="rimb-p"><strong>${esc(p)}</strong>${["da_restituire", "da_incassare"].filter(v => x[v]).map(v => ` <span class="${VERSO[v].segno}" title="${VERSO[v].nome}">${v === "da_restituire" ? "gli dobbiamo" : "ci deve"} ${fmt(x[v])}</span>${w ? ` <button class="link" data-rsel-pers="${esc(p)}" data-rsel-verso="${v}">Seleziona</button>` : ""}`).join(" ·")}</div>`).join("")}</div>` : ""}
+    ${pend.length ? `<div class="scroll tall"><table><thead><tr>${w ? `<th></th>` : ""}${sh("rimb", "data", "Data")}${sh("rimb", "persona", "Chi")}${sh("rimb", "descrizione", "Descrizione")}${sh("rimb", "verso", "Tipo", "hs")}<th class="hs">Codice</th>${sh("rimb", "importo", "Importo", "n")}${w ? "<th></th>" : ""}</tr></thead><tbody>
       ${pend.map(r => `<tr>${w ? `<td><input type="checkbox" data-rsel="${esc(r.id)}" ${rsel.has(r.id) ? "checked" : ""} aria-label="Seleziona ${esc(r.descrizione)}"></td>` : ""}
         <td class="nowrap">${dIt(r.data)}</td><td>${esc(r.persona)}</td>
-        <td>${esc(r.descrizione)}${clip(r)}${r.evento ? `<br><span class="muted">${esc(eventoById(r.evento)?.nome || "")}</span>` : ""}${r.note ? `<br><span class="muted">${esc(r.note)}</span>` : ""}</td>
-        <td class="hs">${chipC(r.causale)}</td><td class="n neg">${fmt(r.importo)}</td>
+        <td>${esc(r.descrizione)}${clip(r)}<span class="ss-i"><br>${chipV(r.verso)}</span>${r.evento ? `<br><span class="muted">${esc(eventoById(r.evento)?.nome || "")}</span>` : ""}${r.note ? `<br><span class="muted">${esc(r.note)}</span>` : ""}</td>
+        <td class="hs">${chipV(r.verso)}</td><td class="hs">${chipC(r.causale)}</td><td class="n ${VERSO[r.verso].segno}">${fmt(r.importo)}</td>
         ${w ? `<td class="nowrap"><button class="link" data-rimb="${esc(r.id)}">Modifica</button></td>` : ""}</tr>`).join("")}
     </tbody></table></div>
-    ${w ? `<div class="actions" style="justify-content:flex-start;margin-top:10px"><button class="primary" id="btn-rimborsa" disabled>Rimborsa le spese selezionate</button><span class="muted" id="rsel-info">Seleziona le spese di una persona.</span></div>` : ""}`
-    : `<p class="muted">Nessuna spesa da rimborsare.</p>`}
+    ${w ? `<div class="actions" style="justify-content:flex-start;margin-top:10px"><button class="primary" id="btn-rimborsa" disabled>Chiudi le partite selezionate</button><span class="muted" id="rsel-info">Seleziona le partite di una persona.</span></div>` : ""}`
+    : `<p class="muted">Nessuna partita aperta.</p>`}
   </section>
-  <section class="panel"><div class="panel-head"><h2>Rimborsati nel ${ANNO}</h2></div>
-    ${fatti.length ? `<div class="scroll"><table><thead><tr><th>Rimborso</th><th>Chi</th><th>Spesa</th><th class="n">Importo</th></tr></thead><tbody>
-      ${fatti.map(r => `<tr><td class="nowrap">${dIt(r.data_rimborso)}</td><td>${esc(r.persona)}</td><td>${esc(r.descrizione)} <span class="muted">(spesa del ${dIt(r.data)})</span>${clip(r)} <button class="link" data-rimb="${esc(r.id)}">Dettagli</button></td><td class="n">${fmt(r.importo)}</td></tr>`).join("")}
-    </tbody></table></div>` : `<p class="muted">Nessun rimborso nel ${ANNO}.</p>`}</section>`;
+  <section class="panel"><div class="panel-head"><h2>Chiuse nel ${ANNO}</h2></div>
+    ${chiuse.length ? `<div class="scroll"><table><thead><tr><th>Chiusura</th><th>Chi</th><th>Descrizione</th><th class="hs">Tipo</th><th class="n">Importo</th></tr></thead><tbody>
+      ${chiuse.map(r => `<tr><td class="nowrap">${dIt(r.data_chiusura)}</td><td>${esc(r.persona)}</td><td>${esc(r.descrizione)} <span class="muted">(${r.verso === "da_restituire" ? "spesa" : "incasso"} del ${dIt(r.data)})</span>${clip(r)} <button class="link" data-rimb="${esc(r.id)}">Dettagli</button></td><td class="hs">${r.verso === "da_restituire" ? "Rimborsata" : "Incassata"}</td><td class="n">${fmt(r.importo)}</td></tr>`).join("")}
+    </tbody></table></div>` : `<p class="muted">Nessuna partita chiusa nel ${ANNO}.</p>`}</section>`;
 }
 function aggiornaSelRimb() {
   const b = $("btn-rimborsa"); if (!b) return;
-  const xs = S.rimb.filter(r => rsel.has(r.id)), pers = new Set(xs.map(r => r.persona)), tot = r2(xs.reduce((s, r) => s + Number(r.importo), 0));
-  b.disabled = !xs.length || pers.size > 1;
-  b.textContent = xs.length ? `Rimborsa ${xs.length} spes${xs.length === 1 ? "a" : "e"} · ${fmt(tot)}` : "Rimborsa le spese selezionate";
-  $("rsel-info").textContent = pers.size > 1 ? "Hai selezionato spese di persone diverse: rimborsane una alla volta." : xs.length ? `a ${[...pers][0]}` : "Seleziona le spese di una persona.";
+  const xs = S.rimb.filter(r => rsel.has(r.id)), chiavi = new Set(xs.map(r => r.persona + "|" + r.verso)), tot = r2(xs.reduce((s, r) => s + Number(r.importo), 0));
+  const ok = xs.length && chiavi.size === 1;
+  b.disabled = !ok;
+  b.textContent = ok ? `${VERSO[xs[0].verso].chiudi} ${fmt(tot)} (${xs.length})` : "Chiudi le partite selezionate";
+  $("rsel-info").textContent = chiavi.size > 1 ? "Seleziona partite della stessa persona e dello stesso tipo." : ok ? (xs[0].verso === "da_restituire" ? `a ${xs[0].persona}` : `da ${xs[0].persona}`) : "Seleziona le partite di una persona.";
 }
 function bindRimb() {
   app.querySelectorAll("[data-rsel]").forEach(c => c.addEventListener("change", () => { c.checked ? rsel.add(c.dataset.rsel) : rsel.delete(c.dataset.rsel); aggiornaSelRimb(); }));
   aggiornaSelRimb();
 }
-function selezionaPersona(p) {
-  rsel.clear(); daRimb().filter(r => r.persona === p).forEach(r => rsel.add(r.id));
+function selezionaPersona(p, verso) {
+  rsel.clear(); aperte().filter(r => r.persona === p && r.verso === verso).forEach(r => rsel.add(r.id));
   app.querySelectorAll("[data-rsel]").forEach(c => { c.checked = rsel.has(c.dataset.rsel); }); aggiornaSelRimb();
 }
-// finestra della spesa anticipata
+// finestra della partita
 let edRimb = null, pendRimb = [], armRimb = false, armTogliR = null;
 function nomiPersone() {
   const s = new Set();
   (S.tesserati || []).forEach(p => s.add(nomeP(p))); (S.soci || []).forEach(p => s.add(`${p.cognome} ${p.nome}`)); S.rimb.forEach(r => s.add(r.persona));
   return [...s].filter(Boolean).sort((a, b) => a.localeCompare(b));
 }
+function adattaVerso(sel) {
+  const inc = $("rb-verso").value === "da_incassare";
+  $("rb-persona-l").textContent = inc ? "Chi ha i soldi" : "Chi ha pagato";
+  $("rb-data-l").textContent = inc ? "Data dell'incasso" : "Data della spesa";
+  $("rb-desc").placeholder = inc ? "es. Iscrizioni al torneo" : "es. Materiale per allestimento";
+  const cs = Object.keys(PIANO).filter(k => k[0] === (inc ? "A" : "B")), def = sel !== undefined ? sel : (inc ? "A4" : "B1");
+  $("rb-causale").innerHTML = `<option value="">Da classificare</option>` + cs.map(k => `<option value="${k}" ${k === def ? "selected" : ""}>${k} · ${PIANO[k]}</option>`).join("");
+}
+$("rb-verso").addEventListener("change", () => adattaVerso());
 function disegnaAllegRimb() {
-  const xs = edRimb ? S.alleg.filter(a => a.rimborso === edRimb.id) : [], aperta = !edRimb || edRimb.stato === "da_rimborsare";
+  const xs = edRimb ? S.alleg.filter(a => a.partita === edRimb.id) : [], aperta = !edRimb || edRimb.stato === "aperta";
   $("rb-alleg").innerHTML = xs.map(a => voceAlleg(a, aperta && W("prima_nota"))).join("") + pendRimb.map((f, i) => `<li>📎 ${esc(f.name)} <span class="muted">${kb(f.size)} · si carica al salvataggio</span> <button type="button" class="link danger-link" data-pend="${i}">Togli</button></li>`).join("") || `<li class="muted">Nessun allegato.</li>`;
 }
 function openRimb(r) {
   edRimb = r || null; pendRimb = []; armRimb = false; armTogliR = null;
-  const aperta = !r || r.stato === "da_rimborsare", w = W("prima_nota") && aperta;
-  $("rimb-title").textContent = r ? (aperta ? "Spesa anticipata" : "Spesa rimborsata") : "Nuova spesa anticipata";
+  const aperta = !r || r.stato === "aperta", w = W("prima_nota") && aperta;
+  $("rimb-title").textContent = r ? (aperta ? "Partita aperta" : "Partita chiusa") : "Nuova partita aperta";
+  $("rb-verso").value = r?.verso || "da_restituire"; adattaVerso(r ? (r.causale || "") : undefined);
   $("rb-persone").innerHTML = nomiPersone().map(n => `<option value="${esc(n)}"></option>`).join("");
   $("rb-persona").value = r?.persona || ""; $("rb-data").value = r?.data || today(); $("rb-importo").value = r?.importo ?? "";
   $("rb-desc").value = r?.descrizione || ""; $("rb-note").value = r?.note || "";
-  const cs = Object.keys(PIANO).filter(k => k[0] === "B");
-  $("rb-causale").innerHTML = `<option value="">Da classificare</option>` + cs.map(k => `<option value="${k}" ${k === (r ? r.causale : "B1") ? "selected" : ""}>${k} · ${PIANO[k]}</option>`).join("");
   $("rb-evento").innerHTML = `<option value="">Nessuno</option>` + [...S.eventi].sort((a, b) => (b.data || "").localeCompare(a.data || "")).map(e => `<option value="${esc(e.id)}" ${e.id === r?.evento ? "selected" : ""}>${esc(e.nome)}</option>`).join("");
   $("form-rimb").querySelectorAll("input, select").forEach(el => { if (el.id !== "rb-file") el.disabled = !w; });
   $("rb-file-l").hidden = !w; $("rimb-save").hidden = !w;
   $("rimb-del").hidden = !r || !w; $("rimb-del").textContent = "Elimina";
-  $("rb-info").textContent = r && !aperta ? `Rimborsata il ${dIt(r.data_rimborso)}: è in prima nota.` : "";
+  $("rb-info").textContent = r && !aperta ? `${r.verso === "da_restituire" ? "Rimborsata" : "Incassata"} il ${dIt(r.data_chiusura)}: è in prima nota.` : "";
   $("rimb-err").textContent = ""; disegnaAllegRimb(); $("dlg-rimb").showModal();
 }
-async function caricaAllegRimb(rid, file) {
+async function caricaAllegRimb(pid, file) {
   file = await riduciImmagine(file);
   if (file.size > 20971520) throw new Error(`${file.name} supera i 20 MB`);
-  const path = `r-${rid}/${(crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36))}-${sanifica(file.name)}`;
+  const path = `p-${pid}/${(crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36))}-${sanifica(file.name)}`;
   const up = await sb.storage.from("allegati").upload(path, file, { contentType: file.type || "application/octet-stream" });
   if (up.error) throw up.error;
-  const r = await sb.from("allegati").insert({ rimborso: rid, path, nome: file.name, mime: file.type || "", dimensione: file.size }).select().single();
+  const r = await sb.from("allegati").insert({ partita: pid, path, nome: file.name, mime: file.type || "", dimensione: file.size }).select().single();
   if (r.error) { await sb.storage.from("allegati").remove([path]); throw r.error; }
   S.alleg.push(r.data); return r.data;
 }
@@ -2353,49 +2368,52 @@ $("form-rimb").addEventListener("submit", async e => {
   e.preventDefault();
   const persona = $("rb-persona").value.trim().replace(/\s+/g, " ");
   const tess = (S.tesserati || []).find(p => nomeP(p).toLowerCase() === persona.toLowerCase() || `${p.nome} ${p.cognome}`.toLowerCase() === persona.toLowerCase());
-  const row = { persona: tess ? nomeP(tess) : persona, tesserato: tess?.id || null, data: $("rb-data").value, importo: r2(Number($("rb-importo").value)), descrizione: $("rb-desc").value.trim(), causale: $("rb-causale").value || null, evento: $("rb-evento").value || null, note: $("rb-note").value.trim() };
+  const row = { verso: $("rb-verso").value, persona: tess ? nomeP(tess) : persona, tesserato: tess?.id || null, data: $("rb-data").value, importo: r2(Number($("rb-importo").value)), descrizione: $("rb-desc").value.trim(), causale: $("rb-causale").value || null, evento: $("rb-evento").value || null, note: $("rb-note").value.trim() };
   if (!row.persona || !row.data || !(row.importo > 0) || !row.descrizione) { $("rimb-err").textContent = "Persona, data, importo e descrizione sono obbligatori."; return; }
-  const res = edRimb ? await sb.from("rimborsi").update(row).eq("id", edRimb.id).select().single() : await sb.from("rimborsi").insert(row).select().single();
+  const res = edRimb ? await sb.from("partite").update(row).eq("id", edRimb.id).select().single() : await sb.from("partite").insert(row).select().single();
   if (res.error) { $("rimb-err").textContent = errMsg(res.error); return; }
   if (pendRimb.length) {
     const ko = [];
     for (const f of pendRimb) { $("rimb-err").textContent = `Carico ${f.name}…`; try { await caricaAllegRimb(res.data.id, f); } catch { ko.push(f.name); } }
     pendRimb = [];
-    if (ko.length) { edRimb = res.data; $("rimb-err").textContent = `Spesa salvata, ma non ho caricato: ${ko.join(", ")}.`; disegnaAllegRimb(); loadAll(); return; }
+    if (ko.length) { edRimb = res.data; $("rimb-err").textContent = `Partita salvata, ma non ho caricato: ${ko.join(", ")}.`; disegnaAllegRimb(); loadAll(); return; }
   }
   $("dlg-rimb").close(); loadAll();
 });
 $("rimb-del").addEventListener("click", async () => {
   if (!armRimb) { armRimb = true; $("rimb-del").textContent = "Conferma eliminazione"; return; }
-  const xs = S.alleg.filter(a => a.rimborso === edRimb.id && !a.movimento);
+  const xs = S.alleg.filter(a => a.partita === edRimb.id && !a.movimento);
   if (xs.length) {
     const rm = await sb.storage.from("allegati").remove(xs.map(a => a.path)); if (rm.error) { $("rimb-err").textContent = errMsg(rm.error); return; }
-    const d = await sb.from("allegati").delete().eq("rimborso", edRimb.id); if (d.error) { $("rimb-err").textContent = errMsg(d.error); return; }
+    const d = await sb.from("allegati").delete().eq("partita", edRimb.id); if (d.error) { $("rimb-err").textContent = errMsg(d.error); return; }
   }
-  const { error } = await sb.from("rimborsi").delete().eq("id", edRimb.id);
+  const { error } = await sb.from("partite").delete().eq("id", edRimb.id);
   if (error) { $("rimb-err").textContent = errMsg(error); return; }
   rsel.delete(edRimb.id); $("dlg-rimb").close(); loadAll();
 });
-// finestra del rimborso
+// finestra di chiusura
 function openRimborsa() {
-  const xs = S.rimb.filter(r => rsel.has(r.id) && r.stato === "da_rimborsare").sort((a, b) => a.data.localeCompare(b.data));
+  const xs = S.rimb.filter(r => rsel.has(r.id) && r.stato === "aperta").sort((a, b) => a.data.localeCompare(b.data));
   if (!xs.length) return;
-  const tot = r2(xs.reduce((s, r) => s + Number(r.importo), 0));
-  $("rimborsa-title").textContent = `Rimborsa ${xs[0].persona}`;
+  const inc = xs[0].verso === "da_incassare", tot = r2(xs.reduce((s, r) => s + Number(r.importo), 0));
+  $("rimborsa-title").textContent = inc ? `Incassa da ${xs[0].persona}` : `Rimborsa ${xs[0].persona}`;
   $("rimborsa-list").innerHTML = `<div class="scroll"><table>${xs.map(r => `<tr><td class="nowrap muted">${dIt(r.data)}</td><td>${esc(r.descrizione)}</td><td class="n">${fmt(r.importo)}</td></tr>`).join("")}<tr class="total"><td></td><td>Totale</td><td class="n">${fmt(tot)}</td></tr></table></div>`;
-  $("rs-conto").innerHTML = Object.entries(CONTI).map(([k, n]) => `<option value="${k}" ${k === "cc" ? "selected" : ""}>${n}</option>`).join("");
+  $("rs-conto-l").textContent = inc ? "Versati su" : "Pagato da"; $("rs-data-l").textContent = inc ? "Data del versamento" : "Data del rimborso";
+  $("rs-conto").innerHTML = Object.entries(CONTI).map(([k, n]) => `<option value="${k}" ${k === (inc ? "contanti" : "cc") ? "selected" : ""}>${n}</option>`).join("");
   $("rs-data").value = today();
-  const anniSpesa = [...new Set(xs.map(r => Number(r.data.slice(0, 4))))];
+  const anniOrig = [...new Set(xs.map(r => Number(r.data.slice(0, 4))))];
   const disegnaEs = () => {
-    const ar = Number(($("rs-data").value || today()).slice(0, 4)), opts = [...new Set([ar, ...anniSpesa])].sort();
-    $("rs-eserc").innerHTML = opts.map(a => `<option value="${a}" ${a === ar ? "selected" : ""}>${a}${a === ar ? " (anno del rimborso)" : " (anno della spesa)"}</option>`).join("");
+    const ar = Number(($("rs-data").value || today()).slice(0, 4)), opts = [...new Set([ar, ...anniOrig])].sort();
+    $("rs-eserc").innerHTML = opts.map(a => `<option value="${a}" ${a === ar ? "selected" : ""}>${a}${a === ar ? (inc ? " (anno del versamento)" : " (anno del rimborso)") : (inc ? " (anno dell'incasso)" : " (anno della spesa)")}</option>`).join("");
   };
   disegnaEs(); $("rs-data").onchange = disegnaEs;
+  $("rs-info").textContent = `Per ogni partita viene creata in prima nota ${inc ? "un'entrata" : "un'uscita"} con il suo codice, l'evento e gli allegati.`;
+  $("rimborsa-go").textContent = inc ? "Conferma incasso" : "Conferma rimborso";
   $("rimborsa-err").textContent = ""; $("rimborsa-go").disabled = false; $("dlg-rimborsa").showModal();
 }
 $("form-rimborsa").addEventListener("submit", async e => {
   e.preventDefault(); $("rimborsa-go").disabled = true; $("rimborsa-err").textContent = "";
-  const { error } = await sb.rpc("rimborsa", { p_ids: [...rsel], p_conto: $("rs-conto").value, p_data: $("rs-data").value, p_esercizio: Number($("rs-eserc").value) });
+  const { error } = await sb.rpc("chiudi_partite", { p_ids: [...rsel], p_conto: $("rs-conto").value, p_data: $("rs-data").value, p_esercizio: Number($("rs-eserc").value) });
   if (error) { $("rimborsa-err").textContent = errMsg(error); $("rimborsa-go").disabled = false; return; }
   rsel.clear(); $("dlg-rimborsa").close(); loadAll();
 });
@@ -2409,7 +2427,7 @@ document.addEventListener("click", async e => {
   else if (t.id === "btn-new") openMov();
   else if (t.id === "btn-newrimb") openRimb();
   else if (t.dataset.rimb) openRimb(S.rimb.find(r => r.id === t.dataset.rimb));
-  else if (t.dataset.rselPers) selezionaPersona(t.dataset.rselPers);
+  else if (t.dataset.rselPers) selezionaPersona(t.dataset.rselPers, t.dataset.rselVerso);
   else if (t.id === "btn-rimborsa") openRimborsa();
   else if (t.dataset.alleg) mostraAllegati(t.dataset.alleg);
   else if (t.id === "btn-zip") scaricaZip(t);
