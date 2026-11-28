@@ -66,7 +66,7 @@ Rispondi e scrivi sempre in **italiano**: interfaccia, messaggi, commit.
   (spesa anticipata da qualcuno, codici B) o `da_incassare` (incasso tenuto da qualcuno da versare, codici A);
   `stato` aperta/chiusa. Non sono in prima nota finché aperte: `chiudi_partite(ids, conto, data, esercizio)`
   crea un movimento per partita (U o E), sposta gli allegati e chiude, in una transazione. Se si elimina quel
-  movimento la partita torna aperta (trigger `mov_partita`). Rinuncia = si elimina la riga. Nel cruscotto non si
+  movimento la partita torna aperta (trigger `mov_partita`). Nessuna funzione "rinuncia": si usa solo "Elimina" sulla riga. Nel cruscotto non si
   mostra nulla; nella scheda evento compaiono i totali da restituire/incassare.
 - `allegati`: file dei movimenti nel bucket Storage privato `allegati` (percorso `<id movimento>/<uuid>-<nome>`, oppure `p-<id partita>/…` per le partite aperte;
   ogni allegato ha `movimento` e/o `partita`).
