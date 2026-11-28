@@ -1,0 +1,104 @@
+# Gestionale Alkimia: istruzioni per Claude
+
+Gestionale dell'**Associazione Culturale Alkimia** di Gubbio (associazione culturale, **non** è una APS).
+Lo usa soprattutto Andrea, il tesoriere, che è anche l'amministratore. Altri membri del direttivo
+possono avere accessi per modulo.
+
+Rispondi e scrivi sempre in **italiano**: interfaccia, messaggi, commit.
+
+## Regole fisse
+
+- **Push su `main` solo dopo una conferma esplicita di Andrea** ("push", "fai il push"…).
+  Prima del push fai il commit in locale, spiega cosa cambia e chiedi.
+- **Il repository è pubblico** (GitHub Pages): non deve mai contenere dati personali (codici fiscali,
+  indirizzi, telefoni, email dei soci), dati dei tesserati, importi o documenti contabili.
+  Questi dati stanno solo nel database Supabase.
+- Non chiedere e non usare mai la chiave `service_role`/secret di Supabase né la chiave SMTP di Brevo.
+  La chiave *publishable* nel codice è pubblica per natura: va bene.
+- Prima di modifiche **distruttive** al database (delete, drop, update di massa) chiedi ad Andrea.
+  Le modifiche additive (nuove colonne, tabelle, funzioni) si possono fare, spiegandole.
+- Non inserire credenziali nei browser.
+
+## Architettura
+
+- **Frontend**: un solo file, `index.html` (HTML + CSS + JS vanilla, nessun build step).
+  Contiene in testa il CSS e il logo in base64. Si modifica direttamente.
+  Librerie da jsDelivr: supabase-js 2.45.4 (sempre); caricate solo quando servono:
+  ExcelJS 4.4.0 (stampe), PizZip 3.3.0 + docxtemplater 3.71.1 (documenti Word),
+  pdf-lib 1.17.1 (fascicolo PDF).
+- **Hosting**: GitHub Pages da `main` → https://azureos86.github.io/alkimia-gestionale/
+  PWA con `manifest.webmanifest` e icone (Andrea la usa su iPhone 17 Pro Max). Nessun service worker.
+- **Database e login**: Supabase, progetto `adrmsohqaeactqgaybwe`
+  (`https://adrmsohqaeactqgaybwe.supabase.co`). Usa il connettore Supabase (MCP) per SQL e migrazioni.
+  Prima di cambiare lo schema guarda lo stato reale con `list_tables`/`list_migrations`
+  e dopo le modifiche lancia `get_advisors` (security).
+- **Login**: codice OTP via email (8 cifre) o magic link, niente password. SMTP custom con Brevo.
+  Tiscali a volte rifiuta le mail di Brevo: se Andrea non riceve il codice, il codice si legge
+  nei log transazionali di Brevo (lui è loggato nel browser).
+- **Modelli Word**: cartella `modelli/` (docx con segnaposto `{campo}` per docxtemplater).
+  Non contengono dati personali: i dati arrivano dal DB al momento della generazione.
+
+## Permessi
+
+- Tabella `utenti` (email → `is_admin`, `permessi` jsonb per modulo: `none` / `read` / `write`).
+- Moduli: `rendiconto` (cruscotto e rendiconto), `prima_nota`, `eventi`, `tessere`, `adempimenti`, `soci`.
+- RLS su tutte le tabelle con le funzioni `can_read(modulo)`, `can_write(modulo)`, `is_admin()`.
+  Ogni nuova tabella deve avere RLS e policy coerenti con un modulo.
+- `registro`: audit automatico (trigger `trg_registro`) visibile solo agli amministratori.
+- `presidente_privato` (dati personali del presidente per le dichiarazioni) e `allegati_import`:
+  solo amministratori.
+
+## Tabelle principali
+
+- `movimenti`: prima nota. `tipo` E/U, `importo` sempre positivo, `causale` (codice del piano dei conti;
+  **null = "da classificare"**), `esercizio` (anno di competenza, separato dalla `data`), `evento`, `voce`,
+  `conto` (cc / contanti / prepagata / paypal), `rendicontabile` + `documento` (spese da rendicontare
+  al contributo del Comune).
+- `esercizi`: saldo iniziale per anno, calcolato in automatico dal saldo finale dell'anno prima.
+  Non c'è chiusura d'esercizio. Funzioni `riepilogo(p_anno)` e `anni_disponibili()`.
+- `eventi`: festival e altre iniziative, con `data`/`data_fine`, `edizione`, `preventivo` (jsonb con
+  voci di entrata e uscita, codice, importo).
+- `tesserati`, `tessere`: tessere annuali anche di non soci; **la tessera dell'anno dopo si paga l'anno prima**.
+- `soci`: libro soci, senza quote.
+- `adempimenti`: checklist per anno (stato, scadenza, link al file sul Drive, `dati` jsonb per i documenti).
+  `associazione`: una riga con i dati dell'associazione.
+- `allegati`: file dei movimenti nel bucket Storage privato `allegati` (percorso `<id movimento>/<uuid>-<nome>`).
+  Lettura con `can_read('prima_nota')`, caricamento ed eliminazione con `can_write('prima_nota')`.
+
+## Regole contabili
+
+- Piano dei conti: entrate **A1** quote associative, **A2** erogazioni liberali, **A3** contributi enti
+  pubblici, **A4** contributi da non soci; uscite **B1** materie prime/merci, **B2** servizi,
+  **B3** prodotti per attività, **B4** bolli e oneri statali, **B5** uscite diverse.
+- I rimborsi ricevuti si registrano come **entrate con causale B** (riducono la spesa nel rendiconto).
+- Gli eventi 2023–2025 contengono solo le edizioni del festival Alkimia (XV, XVI, XVII); per gli importi
+  fa fede il movimento in prima nota.
+- Il contributo del Comune (contributo partecipativo) si chiede a marzo–aprile e si rendiconta a inizio
+  anno successivo con Allegato 4 (consuntivo), Allegato 5 e dichiarazione ritenuta. Le spese da
+  rendicontare sono i movimenti `rendicontabile` dell'esercizio, anche non collegati all'evento.
+
+## Convenzioni dell'interfaccia
+
+- Tema chiaro sempre. Su telefono (≤ 700 px): classi `hs`/`hs-i` = nascondi su telefono,
+  `ss`/`ss-i` = mostra solo su telefono; in prima nota si tocca la riga per modificare.
+- Selettore anno unico in alto (`ANNO`, salvato in localStorage) valido per tutte le sezioni.
+- Colonne ordinabili con `sh(view, key, label)` + `sortList(...)`; intestazioni fisse.
+- I codici A1–B5 mostrati come `.chip` hanno la spiegazione al passaggio del mouse / al tocco
+  (`tooltipCodici`).
+- Stampe in Excel nello stile dei PDF di Andrea: file separati per movimenti, rendiconto, cruscotto,
+  eventi (singolo o tutti) e tessere.
+- Le finestre (`<dialog>`) hanno i loro listener: il gestore globale dei click ignora i click dentro i dialog.
+
+## Come provare prima del push
+
+- Controllo sintassi: estrai lo `<script>` principale ed eseguilo con `new Function(...)` in Node.
+- Prove funzionali con jsdom e un finto client Supabase (tabelle in memoria, `storage` finto).
+- Per vedere l'impaginazione: screenshot con Chrome headless, anche a larghezza iPhone.
+
+## Questioni aperte
+
+- Quadratura 2026: differenza di 104,87 € tra i saldi dei conti e la prima nota (da verificare con Andrea).
+- Fattura Ro.si Tessuti 2/2026 da 84,03 € senza movimento in prima nota.
+- Evento XVII (2025): premi lotteria da 100 € e voci da 80 € + 8 € del prospetto senza movimento corrispondente.
+- Pulizia futura: eliminare la tabella `config` e il wrapper `riepilogo()` senza argomenti.
+- Prima di invitare il direttivo valutare una casella Gmail dell'associazione come mittente SMTP.
