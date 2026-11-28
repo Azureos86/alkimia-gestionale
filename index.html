@@ -19,13 +19,13 @@
 <style>
 /* Layout: barra di sezioni in alto, una vista alla volta; riepilogo prima del dettaglio. */
 :root {
-  --bg: #f3f4f2;
+  --bg: #f6f2f2;
   --surface: #ffffff;
-  --ink: #1b2422;
-  --muted: #5d6a67;
-  --line: #d9dfdc;
-  --accent: #1f6f66;      /* verderame */
-  --accent-soft: #e1efec;
+  --ink: #271a1d;
+  --muted: #6b5c60;
+  --line: #e3d8db;
+  --accent: #7b1e3a;      /* vinaccia */
+  --accent-soft: #f4e5e9;
   --brass: #8a6a1c;
   --good: #2f7a3d;
   --bad: #b23a2e;
@@ -93,7 +93,7 @@ input, select, textarea { font: inherit; color: var(--ink); background: var(--bg
 .kv span:first-child { font-size: 12px; color: var(--muted); }
 .kv span:last-child { font-weight: 600; font-variant-numeric: tabular-nums; }
 dialog { border: 1px solid var(--line); border-radius: 12px; padding: 0; background: var(--surface); color: var(--ink); width: min(560px, calc(100% - 32px)); }
-dialog::backdrop { background: rgba(10, 20, 18, .45); }
+dialog::backdrop { background: rgba(30, 10, 16, .45); }
 dialog form { padding: 18px 20px; display: grid; gap: 12px; }
 .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .form-grid .full { grid-column: 1 / -1; }
@@ -178,6 +178,8 @@ dialog { overflow-x: hidden; }
 button.link.nome { color: var(--ink); font-weight: 500; text-align: left; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
 button.link.nome:hover { color: var(--accent); text-decoration-color: var(--accent); }
 .p-anni td, .p-anni th { padding: 6px 8px; }
+table.prev { table-layout: fixed; }
+tr.fill td { border-bottom-color: transparent; }
 .prev-tit { margin: 4px 0 0; font-size: 14px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
 .ev-body { display: grid; gap: 12px; margin-top: 12px; }
 .login form { display: grid; gap: 12px; }
@@ -833,7 +835,7 @@ function bindFilters() {
 function eventiAnno() { return S.eventi.filter(e => !e.data || Number(e.data.slice(0, 4)) === ANNO); }
 function prevTable(titolo, voci, prev, eff, res, fuori, entrate) {
   const lbl = entrate ? ["Incassato", "Da incassare", "Incassata", "Da incassare", "Oltre il previsto"] : ["Pagato", "Da spendere", "Pagata", "Da pagare", "Oltre il preventivo"];
-  return `<h4 class="prev-tit">${titolo}</h4><div class="scroll"><table>
+  return `<h4 class="prev-tit">${titolo}</h4><div class="scroll"><table class="prev"><colgroup><col style="width:64px"><col><col style="width:120px"><col style="width:120px"><col class="hs" style="width:130px"><col class="hs" style="width:120px"></colgroup>
     <thead><tr><th>Cod.</th><th>Voce</th><th class="n">Previsto</th><th class="n">${lbl[0]}</th><th class="n hs">${lbl[1]}</th><th class="hs">Stato</th></tr></thead>
     <tbody>${voci.map(v => `<tr><td><span class="chip ${entrate ? "" : "b"}">${esc(v.cod || "")}</span></td><td>${esc(v.voce)}</td><td class="n">${fmt(v.importo)}</td><td class="n">${fmt(v.pagato)}</td><td class="n hs">${fmt(v.residuo)}</td><td class="hs">${v.pagato > v.importo + 0.005 ? `<span class="chip ${entrate ? "ok" : "ko"}">${lbl[4]}</span>` : v.pagato > 0 && v.residuo < 0.005 ? `<span class="chip ok">${lbl[2]}</span>` : v.pagato > 0 ? `<span class="chip wa">In corso</span>` : `<span class="muted">${lbl[3]}</span>`}</td></tr>`).join("")}
     ${fuori ? `<tr><td></td><td class="muted">${entrate ? "Entrate" : "Spese"} non collegate a una voce</td><td></td><td class="n">${fmt(fuori)}</td><td class="hs"></td><td class="hs"></td></tr>` : ""}
@@ -878,8 +880,8 @@ function vRendiconto() {
   return `<section class="panel">
     <div class="panel-head"><h2>Rendiconto per cassa ${esc(r.anno || "")}</h2><div class="actions"><span class="muted">${ANNO === new Date().getFullYear() ? "dal 01/01 a oggi" : "01/01 – 31/12"}</span><button data-stampa="rendiconto">Stampa (Excel)</button></div></div>
     <div class="grid2">
-      <div class="scroll"><table><thead><tr><th colspan="2">Proventi</th><th class="n">Importo</th></tr></thead><tbody>${A.map(row).join("")}<tr class="total"><td></td><td>Totale proventi</td><td class="n">${fmt(E)}</td></tr></tbody></table></div>
-      <div class="scroll"><table><thead><tr><th colspan="2">Oneri</th><th class="n">Importo</th></tr></thead><tbody>${B.map(row).join("")}<tr class="total"><td></td><td>Totale oneri</td><td class="n">${fmt(U)}</td></tr></tbody></table></div>
+      <div class="scroll"><table><thead><tr><th colspan="2">Proventi</th><th class="n">Importo</th></tr></thead><tbody>${A.map(row).join("")}${"<tr class=\"fill\"><td>&nbsp;</td><td></td><td></td></tr>".repeat(Math.max(0, B.length - A.length))}<tr class="total"><td></td><td>Totale proventi</td><td class="n">${fmt(E)}</td></tr></tbody></table></div>
+      <div class="scroll"><table><thead><tr><th colspan="2">Oneri</th><th class="n">Importo</th></tr></thead><tbody>${B.map(row).join("")}${"<tr class=\"fill\"><td>&nbsp;</td><td></td><td></td></tr>".repeat(Math.max(0, A.length - B.length))}<tr class="total"><td></td><td>Totale oneri</td><td class="n">${fmt(U)}</td></tr></tbody></table></div>
     </div>
     <div class="scroll"><table>
       <tr class="total"><td>${diff >= 0 ? "Avanzo" : "Disavanzo"} di gestione</td><td class="n ${diff >= 0 ? "pos" : "neg"}">${fmt(diff)}</td></tr>
