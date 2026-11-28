@@ -62,7 +62,13 @@ Rispondi e scrivi sempre in **italiano**: interfaccia, messaggi, commit.
 - `soci`: libro soci, senza quote.
 - `adempimenti`: checklist per anno (stato, scadenza, link al file sul Drive, `dati` jsonb per i documenti).
   `associazione`: una riga con i dati dell'associazione.
-- `allegati`: file dei movimenti nel bucket Storage privato `allegati` (percorso `<id movimento>/<uuid>-<nome>`).
+- `rimborsi`: spese anticipate da soci/tesserati (persona, data, importo, codice, evento). Non sono in prima nota
+  finché non si rimborsano: la funzione `rimborsa(ids, conto, data, esercizio)` crea un movimento per spesa,
+  sposta gli allegati e chiude l'anticipo, tutto in una transazione. Se si elimina quel movimento, l'anticipo
+  torna "da rimborsare" (trigger `mov_rimborso`). Rinuncia al rimborso = si elimina la riga. Nel cruscotto
+  non si mostra nulla; nella scheda evento compare il totale da rimborsare.
+- `allegati`: file dei movimenti nel bucket Storage privato `allegati` (percorso `<id movimento>/<uuid>-<nome>`, oppure `r-<id rimborso>/…` per gli anticipi;
+  ogni allegato ha `movimento` e/o `rimborso`).
   Lettura con `can_read('prima_nota')`, caricamento ed eliminazione con `can_write('prima_nota')`.
 
 ## Regole contabili
