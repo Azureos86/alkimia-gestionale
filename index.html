@@ -544,7 +544,7 @@ const LIVELLI = { none: "Nessun accesso", read: "Sola lettura", write: "Lettura 
 
 const S = { session: null, me: null, mov: [], eventi: [], cons: [], riep: null, anni: [], soci: [], tesserati: [], tessere: [], adem: [], alleg: [], imp: [], rimb: [], assoc: null, pres: null, utenti: [], registro: [], error: "", loading: false };
 const filt = { q: "", causale: "", evento: "", mese: "", tipo: "", conto: "", alleg: "" };
-const SORT = {};
+const SORT = { movimenti: { k: "data", d: -1 } }; // prima nota: i più recenti in alto
 function sh(view, key, label, cls = "") {
   const st = SORT[view], on = st && st.k === key;
   return `<th class="${cls}" aria-sort="${on ? (st.d > 0 ? "ascending" : "descending") : "none"}"><button type="button" class="sort ${on ? "on" : ""}" data-sort="${view}:${key}">${label}<span class="arr" aria-hidden="true">${on ? (st.d > 0 ? "▲" : "▼") : "↕"}</span></button></th>`;
@@ -794,8 +794,9 @@ function vMovimenti() {
   const w = W("prima_nota");
   let saldo = saldoIniziale(); const prog = new Map();
   for (const m of S.mov) { saldo = r2(saldo + (m.tipo === "E" ? m.importo : -m.importo)); prog.set(m.id, saldo); }
-  const stM = SORT.movimenti, crono = !stM || (stM.k === "data" && stM.d > 0);
-  const list = sortList("movimenti", filtered(), { data: m => m.data, descrizione: m => m.descrizione, causale: m => m.causale || "", evento: m => eventoById(m.evento)?.nome || "", entrata: m => m.tipo === "E" ? m.importo : -1, uscita: m => m.tipo === "U" ? m.importo : -1 });
+  const stM = SORT.movimenti, crono = !stM || stM.k === "data", recenti = crono && stM?.d < 0;
+  const rigaSI = `<tr><td class="muted nowrap">01/01<span class="hs-i">/${ANNO}</span></td><td>Saldo iniziale</td><td class="hs"></td><td class="hs"></td><td class="n hs">${fmt(saldoIniziale())}</td><td class="hs"></td><td class="ss"></td><td class="n">${fmt(saldoIniziale())}</td>${w ? `<td class="hs"></td>` : ""}</tr>`;
+  const list = crono ? (recenti ? filtered().reverse() : filtered()) : sortList("movimenti", filtered(), { data: m => m.data, descrizione: m => m.descrizione, causale: m => m.causale || "", evento: m => eventoById(m.evento)?.nome || "", entrata: m => m.tipo === "E" ? m.importo : -1, uscita: m => m.tipo === "U" ? m.importo : -1 });
   const E = r2(list.filter(m => m.tipo === "E").reduce((s, m) => s + m.importo, 0)), U = r2(list.filter(m => m.tipo === "U").reduce((s, m) => s + m.importo, 0));
   const anyF = filt.q || filt.causale || filt.evento || filt.mese || filt.tipo || filt.conto || filt.alleg || !crono;
   const ids = new Set(S.mov.map(m => m.id)), nAll = S.alleg.filter(a => ids.has(a.movimento)).length;
@@ -815,7 +816,7 @@ function vMovimenti() {
     <div class="scroll tall"><table>
       <thead><tr>${sh("movimenti", "data", "Data")}${sh("movimenti", "descrizione", "Descrizione")}${sh("movimenti", "causale", "Causale", "hs")}${sh("movimenti", "evento", "Evento", "hs")}${sh("movimenti", "entrata", "Entrata", "n hs")}${sh("movimenti", "uscita", "Uscita", "n hs")}<th class="n ss">Importo</th>${crono ? `<th class="n">Saldo</th>` : ""}${w ? `<th class="hs"></th>` : ""}</tr></thead>
       <tbody>
-      ${anyF ? "" : `<tr><td class="muted nowrap">01/01<span class="hs-i">/${ANNO}</span></td><td>Saldo iniziale</td><td class="hs"></td><td class="hs"></td><td class="n hs">${fmt(saldoIniziale())}</td><td class="hs"></td><td class="ss"></td><td class="n">${fmt(saldoIniziale())}</td>${w ? `<td class="hs"></td>` : ""}</tr>`}
+      ${anyF || recenti ? "" : rigaSI}
       ${list.map(m => { const ev = eventoById(m.evento); return `<tr ${w ? `data-row="edit:${esc(m.id)}"` : ""}>
         <td class="muted nowrap">${dIt(m.data).slice(0, 5)}<span class="hs-i">${dIt(m.data).slice(5)}</span></td>
         <td>${esc(m.descrizione)}${m.conto ? ` <span class="muted">· ${CONTI[m.conto] || ""}</span>` : ""}${m.rendicontabile ? ` <span class="chip" title="${esc(m.documento || "Da rendicontare al Comune")}">Comune</span>` : ""}${(() => { const n = S.alleg.filter(a => a.movimento === m.id).length; return n ? ` <button class="link clip" data-alleg="${esc(m.id)}" title="Apri ${n === 1 ? "l'allegato" : `i ${n} allegati`}" aria-label="Allegati">📎${n > 1 ? n : ""}</button>` : ""; })()}${m.causale ? ` <span class="chip ss-i ${m.causale[0] === "B" ? "b" : ""}">${esc(m.causale)}</span>` : ""}</td>
@@ -824,6 +825,7 @@ function vMovimenti() {
         <td class="n pos hs">${m.tipo === "E" ? fmt(m.importo) : ""}</td><td class="n neg hs">${m.tipo === "U" ? fmt(m.importo) : ""}</td><td class="n ss ${m.tipo === "E" ? "pos" : "neg"}">${m.tipo === "E" ? "+" : "−"}${fmt(m.importo)}</td>
         ${crono ? `<td class="n">${fmt(prog.get(m.id))}</td>` : ""}
         ${w ? `<td class="hs"><button class="link" data-edit="${esc(m.id)}" aria-label="Modifica"><span class="hs-i">Modifica</span><span class="ss-i" aria-hidden="true">✎</span></button></td>` : ""}</tr>`; }).join("")}
+      ${anyF || !recenti ? "" : rigaSI}
       </tbody></table></div>
   </section>`;
 }
@@ -2444,7 +2446,7 @@ document.addEventListener("click", async e => {
   else if (t.dataset.utente) openUtente(S.utenti.find(u => u.email === t.dataset.utente));
   else if (t.dataset.stampa) { e.preventDefault(); stampaExcel(t.dataset.stampa, t); }
   else if (t.dataset.sort) { const [view, k] = t.dataset.sort.split(":"); const st = SORT[view]; SORT[view] = st && st.k === k ? { k, d: -st.d } : { k, d: 1 }; render(); }
-  else if (t.id === "btn-crono") { delete SORT.movimenti; render(); }
+  else if (t.id === "btn-crono") { SORT.movimenti = { k: "data", d: -1 }; render(); }
   else if (t.id === "btn-reg-more") { regLimit += 100; t.disabled = true; const r = await sb.from("registro").select("*").order("id", { ascending: false }).limit(regLimit); if (!r.error) S.registro = r.data; render(); }
   else if (t.id === "btn-csv-soci") download("Alkimia_soci.csv", csvSoci());
   else if (t.id === "btn-csv-tess") download(`Alkimia_tessere_${annoSel()}.csv`, csvTessere());
