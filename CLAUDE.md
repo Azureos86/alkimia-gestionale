@@ -95,6 +95,13 @@ Rispondi e scrivi sempre in **italiano**: interfaccia, messaggi, commit.
 - Stampe in Excel nello stile dei PDF di Andrea: file separati per movimenti, rendiconto, cruscotto,
   eventi (singolo o tutti) e tessere.
 - Le finestre (`<dialog>`) hanno i loro listener: il gestore globale dei click ignora i click dentro i dialog.
+- Salvataggi: le finestre usano `alSalva(form, fn)` (un solo invio alla volta) e gli update passano da
+  `aggiorna(tabella, riga, colonna, valore)`, che segnala se la riga non esiste più.
+- `loadAll()` raccoglie i dati in `N` e li passa in `S` tutti insieme; `ANNO` cambia solo a caricamento riuscito
+  (nel frattempo l'anno scelto è in `annoRichiesto`).
+- Eliminazioni con allegati: prima le righe nel database, poi i file nello Storage.
+- Stampe Excel: `calcolaFormule(wb)` scrive i risultati delle formule per le anteprime; se si usa una funzione
+  Excel nuova va aggiunta lì.
 
 ## Come provare prima del push
 

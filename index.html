@@ -542,7 +542,7 @@ const MESI = ["Gen","Feb","Mar","Apr","Mag","Giu","Lug","Ago","Set","Ott","Nov",
 const MODULI = { rendiconto: "Cruscotto e rendiconto", prima_nota: "Prima nota", eventi: "Eventi", tessere: "Tessere", adempimenti: "Adempimenti", soci: "Soci" };
 const LIVELLI = { none: "Nessun accesso", read: "Sola lettura", write: "Lettura e scrittura" };
 
-const S = { session: null, me: null, mov: [], eventi: [], cons: [], riep: null, anni: [], soci: [], tesserati: [], tessere: [], adem: [], alleg: [], imp: [], rimb: [], assoc: null, pres: null, utenti: [], registro: [], error: "", loading: false };
+const S = { session: null, me: null, attesaMe: false, mov: [], movAltri: [], eventi: [], cons: [], riep: null, anni: [], soci: [], tesserati: [], tessere: [], adem: [], alleg: [], imp: [], rimb: [], assoc: null, pres: null, utenti: [], registro: [], error: "" };
 const filt = { q: "", causale: "", evento: "", mese: "", tipo: "", conto: "", alleg: "" };
 const SORT = { movimenti: { k: "data", d: -1 } }; // prima nota: i più recenti in alto
 function sh(view, key, label, cls = "") {
@@ -556,7 +556,8 @@ function sortList(view, list, getters) {
 }
 let sociQ = "", regLimit = 100;
 let ANNO = (() => { try { return Number(localStorage.getItem("alkimia-anno")) || new Date().getFullYear(); } catch { return new Date().getFullYear(); } })();
-function setAnno(a) { ANNO = a; try { localStorage.setItem("alkimia-anno", String(a)); } catch {} filt.mese = ""; loadAll(); }
+let annoRichiesto = ANNO, giroDati = 0; // ANNO cambia solo quando i dati del nuovo anno sono arrivati
+function setAnno(a) { annoRichiesto = a; loadAll(); }
 let login = { step: "email", email: "", msg: "" };
 
 const eur = new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" });
@@ -564,7 +565,7 @@ const fmt = v => eur.format(Math.round((Number(v) || 0) * 100) / 100);
 const r2 = v => Math.round(v * 100) / 100;
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const dIt = iso => iso ? String(iso).slice(0, 10).split("-").reverse().join("/") : "";
-const today = () => new Date().toISOString().slice(0, 10);
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; }; // data locale, non UTC
 const $ = id => document.getElementById(id);
 const app = $("app");
 
@@ -576,48 +577,92 @@ const errMsg = e => {
   if (/row-level security|permission denied|42501/i.test(m)) return "Non hai il permesso per questa operazione.";
   if (/foreign key/i.test(m)) return "Ci sono movimenti collegati: scollegali prima.";
   if (/duplicate key/i.test(m)) return "Esiste già un elemento con questo codice.";
+  if (/JSON object requested/i.test(m)) return "Operazione non riuscita: " + SPARITO;
   return "Operazione non riuscita: " + m;
 };
+const SPARITO = "l'elemento non esiste più, forse è stato eliminato da un altro utente. Chiudi e ricarica la pagina.";
+// aggiorna una riga e segnala se non ne ha trovata nessuna (altrimenti Supabase risponde senza errore)
+async function aggiorna(tab, row, col, val) {
+  const x = await sb.from(tab).update(row).eq(col, val).select(col);
+  return x.error || x.data.length ? x : { error: { message: SPARITO } };
+}
+// invio di una finestra: un solo salvataggio alla volta
+function alSalva(id, fn) {
+  const form = $(id); let occupato = false;
+  form.addEventListener("submit", async e => {
+    e.preventDefault(); if (occupato) return;
+    const b = form.querySelector('button[type="submit"]');
+    occupato = true; b.disabled = true;
+    try { await fn(e); }
+    catch (err) { form.querySelector(".err").textContent = errMsg(err); }
+    finally { occupato = false; b.disabled = false; }
+  });
+}
 
 // ---------- dati ----------
 async function loadAll() {
-  S.loading = true;
-  const jobs = [sb.rpc("anni_disponibili").then(r => { if (r.error) throw r.error; S.anni = r.data || []; })];
+  const giro = ++giroDati, anno = annoRichiesto;
+  // i dati si raccolgono in N e passano in S tutti insieme: niente anni mescolati se si cambia anno in fretta
+  const N = { mov: [], movAltri: [], eventi: [], cons: [], riep: null, soci: [], tesserati: [], tessere: [], adem: [], alleg: [], imp: [], rimb: [], assoc: null, pres: null, utenti: [], registro: [] };
+  const jobs = [sb.rpc("anni_disponibili").then(r => { if (r.error) throw r.error; N.anni = r.data || []; })];
   if (R("prima_nota")) {
-    jobs.push(sb.from("movimenti").select("*").eq("esercizio", ANNO).order("data").order("updated_at").then(r => { if (r.error) throw r.error; S.mov = r.data.map(m => ({ ...m, importo: Number(m.importo) })); }));
-  } else S.mov = [];
-  if (R("eventi") || R("prima_nota")) jobs.push(sb.from("eventi").select("*").then(r => { if (r.error) throw r.error; S.eventi = r.data; }));
-  if (R("rendiconto") || R("prima_nota")) jobs.push(sb.rpc("riepilogo", { p_anno: ANNO }).then(r => { if (r.error) throw r.error; S.riep = r.data; }));
-  if (R("eventi")) jobs.push(sb.rpc("consuntivo_eventi").then(r => { if (r.error) throw r.error; S.cons = r.data.map(x => ({ ...x, totale: Number(x.totale) })); }));
+    jobs.push(sb.from("movimenti").select("*").eq("esercizio", anno).order("data").order("updated_at").then(r => { if (r.error) throw r.error; N.mov = r.data.map(m => ({ ...m, importo: Number(m.importo) })); }));
+  }
+  if (R("eventi") || R("prima_nota")) jobs.push(sb.from("eventi").select("*").then(r => { if (r.error) throw r.error; N.eventi = r.data; }));
+  if (R("rendiconto") || R("prima_nota")) jobs.push(sb.rpc("riepilogo", { p_anno: anno }).then(r => { if (r.error) throw r.error; N.riep = r.data; }));
+  // un evento può avere movimenti anche in altri esercizi
+  if (R("eventi") && R("prima_nota")) jobs.push(sb.from("movimenti").select("*").not("evento", "is", null).neq("esercizio", anno).order("data").then(r => { if (r.error) throw r.error; N.movAltri = r.data.map(m => ({ ...m, importo: Number(m.importo) })); }));
+  if (R("eventi")) jobs.push(sb.rpc("consuntivo_eventi").then(r => { if (r.error) throw r.error; N.cons = r.data.map(x => ({ ...x, totale: Number(x.totale) })); }));
   if (R("tessere")) {
-    jobs.push(sb.from("tesserati").select("*").order("cognome").order("nome").then(r => { if (r.error) throw r.error; S.tesserati = r.data; }));
-    jobs.push(sb.from("tessere").select("*").order("anno").order("numero").then(r => { if (r.error) throw r.error; S.tessere = r.data.map(t => ({ ...t, importo: t.importo == null ? null : Number(t.importo) })); }));
+    jobs.push(sb.from("tesserati").select("*").order("cognome").order("nome").then(r => { if (r.error) throw r.error; N.tesserati = r.data; }));
+    jobs.push(sb.from("tessere").select("*").order("anno").order("numero").then(r => { if (r.error) throw r.error; N.tessere = r.data.map(t => ({ ...t, importo: t.importo == null ? null : Number(t.importo) })); }));
   }
-  if (R("prima_nota")) jobs.push(sb.from("partite").select("*").order("data").then(r => { if (r.error) throw r.error; S.rimb = r.data; }));
-  if (R("prima_nota")) jobs.push(sb.from("allegati").select("id,movimento,partita,path,nome,mime,dimensione").then(r => { if (r.error) throw r.error; S.alleg = r.data; }));
-  else S.alleg = [];
-  if (S.me?.is_admin) jobs.push(sb.from("allegati_import").select("*").eq("importato", false).then(r => { if (r.error) throw r.error; S.imp = r.data; }));
+  if (R("prima_nota")) jobs.push(sb.from("partite").select("*").order("data").then(r => { if (r.error) throw r.error; N.rimb = r.data; }));
+  if (R("prima_nota")) jobs.push(sb.from("allegati").select("id,movimento,partita,path,nome,mime,dimensione").then(r => { if (r.error) throw r.error; N.alleg = r.data; }));
+  if (S.me?.is_admin) jobs.push(sb.from("allegati_import").select("*").eq("importato", false).then(r => { if (r.error) throw r.error; N.imp = r.data; }));
   if (R("adempimenti")) {
-    jobs.push(sb.from("adempimenti").select("*").order("scadenza").then(r => { if (r.error) throw r.error; S.adem = r.data; }));
-    jobs.push(sb.from("associazione").select("*").maybeSingle().then(r => { if (r.error) throw r.error; S.assoc = r.data; }));
-  } else S.adem = [];
-  if (S.me?.is_admin) jobs.push(sb.from("presidente_privato").select("*").maybeSingle().then(r => { if (r.error) throw r.error; S.pres = r.data; }));
-  if (R("soci")) jobs.push(sb.from("soci").select("*").order("numero").then(r => { if (r.error) throw r.error; S.soci = r.data; }));
-  if (S.me?.is_admin) {
-    jobs.push(sb.from("utenti").select("*").order("email").then(r => { if (r.error) throw r.error; S.utenti = r.data; }));
-    jobs.push(sb.from("registro").select("*").order("id", { ascending: false }).limit(regLimit).then(r => { if (r.error) throw r.error; S.registro = r.data; }));
+    jobs.push(sb.from("adempimenti").select("*").order("scadenza").then(r => { if (r.error) throw r.error; N.adem = r.data; }));
+    jobs.push(sb.from("associazione").select("*").maybeSingle().then(r => { if (r.error) throw r.error; N.assoc = r.data; }));
   }
-  try { await Promise.all(jobs); S.error = ""; }
-  catch (e) { S.error = errMsg(e); }
-  S.loading = false;
+  if (S.me?.is_admin) jobs.push(sb.from("presidente_privato").select("*").maybeSingle().then(r => { if (r.error) throw r.error; N.pres = r.data; }));
+  if (R("soci")) jobs.push(sb.from("soci").select("*").order("numero").then(r => { if (r.error) throw r.error; N.soci = r.data; }));
+  if (S.me?.is_admin) {
+    jobs.push(sb.from("utenti").select("*").order("email").then(r => { if (r.error) throw r.error; N.utenti = r.data; }));
+    jobs.push(leggiRegistro(regLimit).then(x => { N.registro = x; }));
+  }
+  let errore = "";
+  try { await Promise.all(jobs); } catch (e) { errore = errMsg(e); }
+  if (giro !== giroDati) return; // nel frattempo è partito un caricamento più recente
+  S.error = errore;
+  if (errore) annoRichiesto = ANNO; // si resta sull'anno già caricato
+  else {
+    Object.assign(S, N);
+    if (anno !== ANNO) { ANNO = anno; filt.mese = ""; try { localStorage.setItem("alkimia-anno", String(anno)); } catch {} }
+  }
   render();
+}
+// il server restituisce al massimo 1000 righe per volta
+async function leggiRegistro(limite) {
+  const out = [];
+  while (out.length < limite) {
+    const quante = Math.min(1000, limite - out.length);
+    let q = sb.from("registro").select("*");
+    if (out.length) q = q.lt("id", out[out.length - 1].id);
+    const r = await q.order("id", { ascending: false }).limit(quante);
+    if (r.error) throw r.error;
+    out.push(...r.data);
+    if (r.data.length < quante) break;
+  }
+  return out;
 }
 
 async function start(session) {
-  S.session = session;
-  if (!session) { S.me = null; render(); return; }
+  S.session = session; S.me = null; S.error = "";
+  if (!session) { giroDati++; render(); return; }
+  S.attesaMe = true;
   const email = session.user.email.toLowerCase();
   const { data, error } = await sb.from("utenti").select("*").eq("email", email).maybeSingle();
+  S.attesaMe = false;
   if (error) { S.error = errMsg(error); render(); return; }
   S.me = data;
   if (!S.me) { render(); return; }
@@ -627,6 +672,8 @@ async function start(session) {
 // ---------- calcoli ----------
 const saldoIniziale = () => Number(S.riep?.saldo_iniziale ?? 0);
 const nonClass = () => Number(S.riep?.non_classificati ?? 0);
+const movEvento = id => [...S.mov, ...S.movAltri].filter(m => m.evento === id).sort((a, b) => a.data.localeCompare(b.data));
+const altroEserc = m => m.esercizio === ANNO ? "" : ` (esercizio ${m.esercizio})`;
 const eventoById = id => S.eventi.find(e => e.id === id);
 function eventStats(ev) {
   const rows = S.cons.filter(c => c.evento === ev.id);
@@ -665,11 +712,13 @@ function render() {
   const ub = $("userbox");
   if (!S.session) { $("nav").innerHTML = ""; ub.innerHTML = ""; app.innerHTML = vLogin(); bindLogin(); return; }
   ub.innerHTML = `<span>${esc(S.me?.nome || S.session.user.email)}</span><button id="btn-logout">Esci</button>`;
+  if (!S.me && S.attesaMe) { $("nav").innerHTML = ""; app.innerHTML = `<p class="muted">Caricamento…</p>`; return; }
+  if (!S.me && S.error) { $("nav").innerHTML = ""; app.innerHTML = `<section class="panel login"><h2>Connessione non riuscita</h2><p>Non riesco a leggere i tuoi permessi. Controlla la connessione e riprova tra poco.</p><p class="muted">${esc(S.error)}</p><button class="primary" id="btn-riprova">Riprova</button></section>`; return; }
   if (!S.me) { $("nav").innerHTML = ""; app.innerHTML = `<section class="panel login"><h2>Accesso non abilitato</h2><p>L'indirizzo <strong>${esc(S.session.user.email)}</strong> non è ancora abilitato al gestionale. Chiedi al tesoriere di aggiungerti.</p></section>`; return; }
   const vs = views(), v = current();
-  const anni = [...new Set([...(S.anni || []), ANNO])].sort((a, b) => b - a);
+  const anni = [...new Set([...(S.anni || []), ANNO, annoRichiesto])].sort((a, b) => b - a);
   $("nav").innerHTML = vs.map(([k, n]) => `<a href="#${k}" ${k === v ? 'aria-current="page"' : ""}>${n}</a>`).join("") +
-    `<label class="anno-sel" for="anno-sel">Anno <select id="anno-sel">${anni.map(a => `<option ${a === ANNO ? "selected" : ""}>${a}</option>`).join("")}</select></label>`;
+    `<label class="anno-sel" for="anno-sel">Anno <select id="anno-sel">${anni.map(a => `<option ${a === annoRichiesto ? "selected" : ""}>${a}</option>`).join("")}</select></label>`;
   $("anno-sel").addEventListener("change", e => setAnno(Number(e.target.value)));
   let html = S.error ? `<p class="notice bad">${esc(S.error)}</p>` : "";
   if (!v) { app.innerHTML = html + `<section class="panel"><p>Il tuo utente non ha ancora moduli abilitati.</p></section>`; return; }
@@ -766,7 +815,9 @@ function chartMesi(pm) {
   const E = Array(12).fill(0), U = Array(12).fill(0);
   for (const x of pm) { const i = x.mese - 1; if (i >= 0 && i < 12) { E[i] = Number(x.E) || 0; U[i] = Number(x.U) || 0; } }
   const max = Math.max(...E, ...U, 1);
-  const step = max > 600 ? 200 : max > 300 ? 100 : 50;
+  let step = 50;
+  for (const m of [2, 2, 2.5]) if (max / step > 6) step *= m; // 50, 100, 200, 500
+  while (max / step > 6) step *= 2; // 1000, 2000, 4000…
   const top = Math.ceil(max / step) * step;
   const W_ = 560, H = 220, L = 44, B = 24, T = 10, cw = (W_ - L - 6) / 12, bw = Math.min(14, cw / 2 - 3);
   const y = v => T + (H - T - B) * (1 - v / top);
@@ -857,7 +908,7 @@ function vEventi() {
     const st = eventStats(ev);
     const res = r2(st.vociU.reduce((s, v) => s + v.residuo, 0)), resE = r2(st.vociE.reduce((s, v) => s + v.residuo, 0));
     const hasPrev = st.prevTot || st.prevEnt;
-    const ms = R("prima_nota") ? S.mov.filter(m => m.evento === ev.id) : [];
+    const ms = R("prima_nota") ? movEvento(ev.id) : [];
     return `<details class="panel ev-card" data-ev="${esc(ev.id)}" ${evOpen.has(ev.id) ? "open" : ""}>
       <summary><div class="panel-head"><div><h3>${esc(ev.nome)}</h3>${ev.data ? `<span class="muted">${ev.data_fine && ev.data_fine !== ev.data ? `${dIt(ev.data)} – ${dIt(ev.data_fine)}` : dIt(ev.data)}</span>` : ""}</div>
         <div class="actions"><span class="toggle"><span class="apri">Mostra dettaglio ▾</span><span class="chiudi">Nascondi dettaglio ▴</span></span><button data-stampa="evento:${esc(ev.id)}">Stampa (Excel)</button>${w ? `<button data-editev="${esc(ev.id)}">Modifica</button>` : ""}</div></div>
@@ -868,7 +919,7 @@ function vEventi() {
       ${(() => { if (!R("adempimenti")) return ""; const xs = S.adem.filter(a => a.evento === ev.id); if (!xs.length) return ""; const ok = xs.filter(a => ST_CHIUSI.has(a.stato)).length; return `<p class="ev-adem"><span class="chip ${ok === xs.length ? "ok" : "wa"}">Adempimenti ${ok}/${xs.length}</span> <a href="#adempimenti">Vedi gli adempimenti</a></p>`; })()}
       ${st.vociE.length ? prevTable("Entrate previste", st.vociE, st.prevEnt, st.E, resE, st.fuoriE, true) : ""}
       ${st.vociU.length ? prevTable("Spese previste", st.vociU, st.prevTot, st.U, res, st.fuori, false) : ""}
-      ${ms.length ? `<details><summary>${ms.length} movimenti collegati</summary><div class="scroll"><table>${ms.map(m => `<tr><td class="muted">${dIt(m.data)}</td><td>${esc(m.descrizione)}</td><td>${m.causale ? `<span class="chip ${m.causale[0] === "B" ? "b" : ""}">${esc(m.causale)}</span>` : ""}</td><td class="n ${m.tipo === "E" ? "pos" : "neg"}">${m.tipo === "E" ? "" : "−"}${fmt(m.importo)}</td></tr>`).join("")}</table></div></details>` : st.n ? `<p class="muted">${st.n} movimenti collegati.</p>` : `<p class="muted">Nessun movimento collegato.</p>`}
+      ${ms.length ? `<details><summary>${ms.length} movimenti collegati</summary><div class="scroll"><table>${ms.map(m => `<tr><td class="muted">${dIt(m.data)}</td><td>${esc(m.descrizione)}<span class="muted">${altroEserc(m)}</span></td><td>${m.causale ? `<span class="chip ${m.causale[0] === "B" ? "b" : ""}">${esc(m.causale)}</span>` : ""}</td><td class="n ${m.tipo === "E" ? "pos" : "neg"}">${m.tipo === "E" ? "" : "−"}${fmt(m.importo)}</td></tr>`).join("")}</table></div></details>` : st.n ? `<p class="muted">${st.n} movimenti collegati.</p>` : `<p class="muted">Nessun movimento collegato.</p>`}
       </div>
     </details>`;
   }).join("") : `<p class="muted">Nessun evento nel ${ANNO}.</p>`}</div>`;
@@ -1006,7 +1057,7 @@ function vRegistro() {
 let edMov = null, armMov = false;
 function fillCausali(tipo, sel) {
   const ks = Object.keys(PIANO).sort((a, b) => ((a[0] === (tipo === "E" ? "A" : "B")) ? 0 : 1) - ((b[0] === (tipo === "E" ? "A" : "B")) ? 0 : 1) || a.localeCompare(b));
-  $("m-causale").innerHTML = (sel === null ? `<option value="" selected>Da classificare</option>` : "") + ks.map(k => `<option value="${k}" ${k === sel ? "selected" : ""}>${k} · ${PIANO[k]}</option>`).join("");
+  $("m-causale").innerHTML = `<option value="">Da classificare</option>` + ks.map(k => `<option value="${k}" ${k === sel ? "selected" : ""}>${k} · ${PIANO[k]}</option>`).join("");
 }
 function fillVoci(evId, sel) {
   const tipoA = $("m-tipo").value === "E";
@@ -1036,19 +1087,19 @@ $("m-evento").addEventListener("change", () => fillVoci($("m-evento").value));
 $("m-rend").addEventListener("change", () => { $("m-doc-l").hidden = !$("m-rend").checked; });
 $("mov-del").addEventListener("click", async () => {
   if (!armMov) { armMov = true; $("mov-del").textContent = "Conferma eliminazione"; return; }
-  const files = allegDi(edMov.id).filter(a => !a.partita).map(a => a.path);
-  if (files.length) { const rm = await sb.storage.from("allegati").remove(files); if (rm.error) { $("mov-err").textContent = errMsg(rm.error); return; } }
-  const { error } = await sb.from("movimenti").delete().eq("id", edMov.id);
-  if (error) { $("mov-err").textContent = errMsg(error); return; }
-  $("dlg-mov").close(); loadAll();
+  // prima il movimento, poi i file: se qualcosa va storto non si perdono allegati
+  const f = await sb.from("allegati").select("path").eq("movimento", edMov.id).is("partita", null);
+  if (f.error) { $("mov-err").textContent = errMsg(f.error); return; }
+  const { data, error } = await sb.from("movimenti").delete().eq("id", edMov.id).select("id");
+  if (error || !data.length) { $("mov-err").textContent = errMsg(error || SPARITO); return; }
+  $("dlg-mov").close(); await togliFile(f.data.map(a => a.path));
 });
-$("form-mov").addEventListener("submit", async e => {
-  e.preventDefault();
+alSalva("form-mov", async () => {
   const importo = r2(Number($("m-importo").value)), tipo = $("m-tipo").value;
   if (!(importo > 0)) { $("mov-err").textContent = "Inserisci un importo maggiore di zero."; return; }
   const row = { data: $("m-data").value, esercizio: Number($("m-eserc").value) || Number($("m-data").value.slice(0, 4)), tipo, importo, descrizione: $("m-desc").value.trim(), causale: $("m-causale").value || null, evento: $("m-evento").value || null, voce: $("m-voce").value || null, conto: $("m-conto").value || null, rendicontabile: $("m-rend").checked, documento: $("m-rend").checked ? $("m-doc").value.trim() : "" };
   if (!row.data || !row.descrizione) { $("mov-err").textContent = "Data e descrizione sono obbligatorie."; return; }
-  const res = edMov ? await sb.from("movimenti").update(row).eq("id", edMov.id) : await sb.from("movimenti").insert(row).select().single();
+  const res = edMov ? await aggiorna("movimenti", row, "id", edMov.id) : await sb.from("movimenti").insert(row).select().single();
   if (res.error) { $("mov-err").textContent = errMsg(res.error); return; }
   if (!edMov && pendFiles.length) {
     edMov = res.data; const err = [];
@@ -1087,12 +1138,13 @@ $("ev-del").addEventListener("click", async () => {
   if (error) { $("ev-err").textContent = errMsg(error); return; }
   $("dlg-ev").close(); loadAll();
 });
-$("form-ev").addEventListener("submit", async e => {
-  e.preventDefault();
+alSalva("form-ev", async () => {
+  const senzaNome = [...$("e-prev").children].find(r => !r.querySelector(".pv-voce").value.trim() && Number(r.querySelector(".pv-imp").value));
+  if (senzaNome) { $("ev-err").textContent = "Una riga del preventivo ha l'importo ma non il nome: scrivi la voce, oppure togli la riga con ✕."; senzaNome.querySelector(".pv-voce").focus(); return; }
   const preventivo = [...$("e-prev").children].map(r => ({ id: r.dataset.id, cod: r.querySelector(".pv-cod").value, voce: r.querySelector(".pv-voce").value.trim(), importo: r2(Number(r.querySelector(".pv-imp").value) || 0) })).filter(v => v.voce);
   const row = { nome: $("e-nome").value.trim(), data: $("e-data").value || null, data_fine: $("e-fine").value || null, edizione: Number($("e-ediz").value) || null, note: $("e-note").value.trim(), preventivo };
   if (!row.nome) { $("ev-err").textContent = "Il nome è obbligatorio."; return; }
-  const { error } = edEv ? await sb.from("eventi").update(row).eq("id", edEv.id) : await sb.from("eventi").insert(row);
+  const { error } = edEv ? await aggiorna("eventi", row, "id", edEv.id) : await sb.from("eventi").insert(row);
   if (error) { $("ev-err").textContent = errMsg(error); return; }
   $("dlg-ev").close(); loadAll();
 });
@@ -1105,8 +1157,7 @@ function openConti() {
   $("c-al").value = S.riep?.saldi_al || today(); $("conti-err").textContent = "";
   $("dlg-conti").showModal();
 }
-$("form-conti").addEventListener("submit", async e => {
-  e.preventDefault();
+alSalva("form-conti", async () => {
   const saldi_conti = {}; Object.keys(CONTI).forEach(k => saldi_conti[k] = r2(Number($("c-" + k).value) || 0));
   const ini = $("c-ini").value;
   const { error } = await sb.from("esercizi").upsert({ anno: ANNO, saldi_conti, saldi_al: $("c-al").value || null, saldo_iniziale: ini === "" ? null : r2(Number(ini)) });
@@ -1131,10 +1182,9 @@ $("socio-del").addEventListener("click", async () => {
   if (error) { $("socio-err").textContent = errMsg(error); return; }
   $("dlg-socio").close(); loadAll();
 });
-$("form-socio").addEventListener("submit", async e => {
-  e.preventDefault();
+alSalva("form-socio", async () => {
   const row = { cognome: $("s-cognome").value.trim(), nome: $("s-nome").value.trim(), comune: $("s-comune").value.trim(), ammissione: $("s-ammissione").value || null, minorenne: $("s-minorenne").checked };
-  const { error } = edSocio ? await sb.from("soci").update(row).eq("numero", edSocio.numero) : await sb.from("soci").insert({ ...row, numero: Number($("s-numero").value) });
+  const { error } = edSocio ? await aggiorna("soci", row, "numero", edSocio.numero) : await sb.from("soci").insert({ ...row, numero: Number($("s-numero").value) });
   if (error) { $("socio-err").textContent = errMsg(error); return; }
   $("dlg-socio").close(); loadAll();
 });
@@ -1161,7 +1211,7 @@ function openTess(t, persona, anno) {
   $("t-chi").hidden = !!edPers; $("t-chi-fisso").hidden = !edPers;
   $("t-chi-fisso").innerHTML = edPers ? `<strong>${esc(nomeP(edPers))}</strong>` : "";
   setMode("old"); $("t-persona").value = ""; $("t-cognome").value = ""; $("t-nome").value = "";
-  fillContatti(edPers);
+  comboPid = null; fillContatti(edPers);
   $("t-anno").value = a;
   const maxN = Math.max(0, ...S.tessere.filter(x => x.anno === a).map(x => x.numero || 0));
   $("t-numero").value = t ? (t.numero ?? "") : maxN + 1;
@@ -1172,8 +1222,14 @@ function openTess(t, persona, anno) {
   $("tess-del").hidden = !t; $("tess-del").textContent = "Elimina tessera"; $("tess-err").textContent = "";
   $("dlg-tess").showModal();
 }
-document.querySelectorAll('input[name="t-mode"]').forEach(r => r.addEventListener("change", () => setMode(r.value)));
-let comboTyped = false;
+document.querySelectorAll('input[name="t-mode"]').forEach(r => r.addEventListener("change", () => { $("t-persona").value = ""; scegliPersona(null); setMode(r.value); }));
+let comboTyped = false, comboPid = null; // comboPid: persona scelta, i contatti mostrati sono i suoi
+function scegliPersona(p) { if (!p && !comboPid) return; comboPid = p?.id || null; fillContatti(p); }
+function personaScritta() {
+  const v = $("t-persona").value.trim().toLowerCase(); if (!v) return null;
+  const xs = S.tesserati.filter(p => labelP(p).toLowerCase() === v || nomeP(p).toLowerCase() === v);
+  return xs.length === 1 ? xs[0] : null;
+}
 function showCombo() {
   const q = comboTyped ? $("t-persona").value.trim().toLowerCase() : "";
   const items = S.tesserati.filter(p => !q || labelP(p).toLowerCase().includes(q));
@@ -1183,14 +1239,14 @@ function showCombo() {
 function hideCombo() { $("t-persone-list").hidden = true; $("t-persona").setAttribute("aria-expanded", "false"); }
 $("t-persona").addEventListener("focus", () => { comboTyped = false; showCombo(); });
 $("t-persona").addEventListener("click", () => { comboTyped = false; showCombo(); });
-$("t-persona").addEventListener("input", () => { comboTyped = true; showCombo(); });
+$("t-persona").addEventListener("input", () => { comboTyped = true; const p = personaScritta(); if (p?.id !== comboPid) scegliPersona(p); showCombo(); });
 $("t-persona").addEventListener("keydown", e => { if (e.key === "Escape" && !$("t-persone-list").hidden) { e.preventDefault(); hideCombo(); } else if (e.key === "ArrowDown") { e.preventDefault(); $("t-persone-list").querySelector(".combo-item")?.focus(); } });
 $("t-persona").addEventListener("blur", () => setTimeout(() => { if (!$("t-persone-list").contains(document.activeElement)) hideCombo(); }, 150));
 $("t-persone-list").addEventListener("mousedown", e => e.preventDefault());
 $("t-persone-list").addEventListener("click", e => {
   const b = e.target.closest(".combo-item"); if (!b) return;
   const p = personaById(b.dataset.pid); if (!p) return;
-  $("t-persona").value = labelP(p); fillContatti(p); hideCombo();
+  $("t-persona").value = labelP(p); scegliPersona(p); hideCombo();
 });
 $("t-anno").addEventListener("change", () => { if (edTess) return; const a = Number($("t-anno").value); $("t-numero").value = Math.max(0, ...S.tessere.filter(x => x.anno === a).map(x => x.numero || 0)) + 1; });
 $("tess-del").addEventListener("click", async () => {
@@ -1199,33 +1255,34 @@ $("tess-del").addEventListener("click", async () => {
   if (error) { $("tess-err").textContent = errMsg(error); return; }
   $("dlg-tess").close(); loadAll();
 });
-$("form-tess").addEventListener("submit", async e => {
-  e.preventDefault();
+alSalva("form-tess", async () => {
   const err = $("tess-err");
   const contatti = { email: $("t-email").value.trim().toLowerCase() || null, telefono: $("t-tel").value.trim() || null, whatsapp: $("t-wa").checked, privacy: $("t-privacy").checked };
   if (R("soci")) contatti.socio_numero = $("t-socio").value ? Number($("t-socio").value) : null;
-  let pid = edPers?.id;
+  let pid = edPers?.id, nuova = false;
   if (!pid) {
     if ($("t-mode-new").checked) {
       const cognome = $("t-cognome").value.trim(), nome = $("t-nome").value.trim();
       if (!cognome || !nome) { err.textContent = "Inserisci cognome e nome."; return; }
       if (S.tesserati.some(p => p.cognome.toLowerCase() === cognome.toLowerCase() && p.nome.toLowerCase() === nome.toLowerCase())) { err.textContent = "Questa persona è già registrata: scegli \"Persona già registrata\"."; return; }
-      const { data, error } = await sb.from("tesserati").insert({ cognome, nome, ...contatti }).select("id").single();
+      const { data, error } = await sb.from("tesserati").insert({ cognome, nome, ...contatti }).select().single();
       if (error) { err.textContent = errMsg(error); return; }
-      pid = data.id;
+      // da qui la persona esiste: se la tessera non si salva, riprovando non va creata di nuovo
+      pid = data.id; edPers = data; S.tesserati.push(data); nuova = true;
+      $("t-chi").hidden = true; $("t-chi-fisso").hidden = false; $("t-chi-fisso").innerHTML = `<strong>${esc(nomeP(data))}</strong>`;
     } else {
-      const p = S.tesserati.find(x => labelP(x) === $("t-persona").value);
+      const p = personaById(comboPid);
       if (!p) { err.textContent = "Scegli una persona dall'elenco, oppure seleziona \"Nuova persona\"."; return; }
       pid = p.id;
     }
   }
-  if (edPers || $("t-mode-old").checked) {
-    const { error } = await sb.from("tesserati").update(contatti).eq("id", pid);
+  if (!nuova) {
+    const { error } = await aggiorna("tesserati", contatti, "id", pid);
     if (error) { err.textContent = errMsg(error); return; }
   }
   const row = { tesserato_id: pid, anno: Number($("t-anno").value), numero: $("t-numero").value ? Number($("t-numero").value) : null, stato: $("t-stato").value, importo: $("t-importo").value === "" ? null : r2(Number($("t-importo").value)), data_pagamento: $("t-data").value || null, note: $("t-note").value.trim() };
-  const { error } = edTess ? await sb.from("tessere").update(row).eq("id", edTess.id) : await sb.from("tessere").insert(row);
-  if (error) { err.textContent = /duplicate key/i.test(error.message) ? `Questa persona ha già la tessera ${row.anno}.` : errMsg(error); return; }
+  const { error } = edTess ? await aggiorna("tessere", row, "id", edTess.id) : await sb.from("tessere").insert(row);
+  if (error) { err.textContent = (nuova ? "Persona salvata, tessera no. " : "") + (/duplicate key/i.test(error.message) ? `Questa persona ha già la tessera ${row.anno}.` : errMsg(error)); return; }
   $("dlg-tess").close(); loadAll();
 });
 
@@ -1257,11 +1314,10 @@ $("p-anni").addEventListener("click", e => {
   if (b.dataset.pTess) openTess(S.tessere.find(t => t.id === b.dataset.pTess));
   else if (b.dataset.pReg) openTess(null, p, Number(b.dataset.pReg));
 });
-$("form-persona").addEventListener("submit", async e => {
-  e.preventDefault();
+alSalva("form-persona", async () => {
   const row = { email: $("p-email").value.trim().toLowerCase() || null, telefono: $("p-tel").value.trim() || null, whatsapp: $("p-wa").checked, privacy: $("p-privacy").checked, note: $("p-note").value.trim() };
   if (R("soci")) row.socio_numero = $("p-socio-sel").value ? Number($("p-socio-sel").value) : null;
-  const { error } = await sb.from("tesserati").update(row).eq("id", edScheda.id);
+  const { error } = await aggiorna("tesserati", row, "id", edScheda.id);
   if (error) { $("persona-err").textContent = errMsg(error); return; }
   $("dlg-persona").close(); loadAll();
 });
@@ -1285,13 +1341,12 @@ $("utente-del").addEventListener("click", async () => {
   if (error) { $("utente-err").textContent = errMsg(error); return; }
   $("dlg-utente").close(); loadAll();
 });
-$("form-utente").addEventListener("submit", async e => {
-  e.preventDefault();
+alSalva("form-utente", async () => {
   const permessi = {}; Object.keys(MODULI).forEach(k => permessi[k] = $("up-" + k).value);
   const row = { nome: $("u-nome").value.trim(), is_admin: $("u-admin").checked, permessi };
   const email = $("u-email").value.trim().toLowerCase();
   if (!edUt && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { $("utente-err").textContent = "Inserisci un indirizzo email valido."; return; }
-  const { error } = edUt ? await sb.from("utenti").update(row).eq("email", edUt.email) : await sb.from("utenti").insert({ ...row, email });
+  const { error } = edUt ? await aggiorna("utenti", row, "email", edUt.email) : await sb.from("utenti").insert({ ...row, email });
   if (error) { $("utente-err").textContent = errMsg(error); return; }
   $("dlg-utente").close(); loadAll();
 });
@@ -1666,6 +1721,7 @@ function buildTessere(ExcelJS, d) {
     k.line(ws, r, N); r++;
   }
   if (!nr) {
+    if (!d.righe.length) r++; // elenco vuoto: una riga bianca, altrimenti i totali si riferirebbero a se stessi
     const rng = col => `${col}${t0}:${col}${Math.max(r - 1, t0)}`;
     k.text(ws.getCell(r, 2), "TOTALE INCASSATO", { bold: true });
     k.money(ws.getCell(r, 7), { formula: `SUMIFS(${rng("G")},${rng("F")},"Pagata")` }, C.ink, true); k.total(ws, r, N);
@@ -1676,6 +1732,35 @@ function buildTessere(ExcelJS, d) {
   ws.pageSetup.printArea = `A1:${String.fromCharCode(64 + N)}${r}`;
   ws.pageSetup.printTitlesRow = `${hdrRow}:${hdrRow}`;
   return k.wb;
+}
+
+// Scrive accanto a ogni formula il suo risultato: le anteprime (iPhone, posta) non calcolano le formule.
+// Copre solo le funzioni usate dalle nostre stampe; se una formula non è gestita resta com'era.
+function calcolaFormule(wb) {
+  const num = v => typeof v === "number" ? v : 0;
+  const fx = {
+    N: num, SUM: xs => xs.flat().reduce((s, v) => s + num(v), 0), MAX: (...xs) => Math.max(...xs),
+    IF: (c, a, b) => c ? a : b, ISNUMBER: v => typeof v === "number" || v instanceof Date, MONTH: v => v instanceof Date ? v.getUTCMonth() + 1 : 0,
+    COUNTA: xs => xs.filter(v => v !== null && v !== undefined).length, COUNTIF: (xs, k) => xs.filter(v => v === k).length,
+    SUMIFS: (ys, xs, k) => ys.reduce((s, v, i) => s + (xs[i] === k ? num(v) : 0), 0)
+  };
+  wb.eachSheet(ws => {
+    const val = ref => { // valore di una cella, calcolando prima la sua formula
+      const c = ws.getCell(ref), v = c.value;
+      if (!v || typeof v !== "object" || v.formula === undefined) return v;
+      if (v.result === undefined) {
+        const js = v.formula.split(/("[^"]*")/).map((p, i) => i % 2 ? p : p
+          .replace(/\b([A-Z]+)\(/g, "fx.$1(")
+          .replace(/\b([A-Z])(\d+):([A-Z])(\d+)\b/g, 'zona("$1",$2,$4)')
+          .replace(/(^|[^"\w])([A-Z]\d+)\b/g, '$1cella("$2")')).join("");
+        const x = new Function("fx", "zona", "cella", "return " + js)(fx, (col, a, b) => { const o = []; for (let i = a; i <= b; i++) o.push(val(col + i)); return o; }, r => val(r) ?? 0);
+        c.value = { formula: v.formula, result: typeof x === "number" ? Math.round(x * 1e8) / 1e8 : x };
+      }
+      return c.value.result;
+    };
+    ws.eachRow(row => row.eachCell(c => { if (c.formula) try { val(c.address); } catch (e) { console.warn("Formula senza anteprima", c.address, e); } }));
+  });
+  wb.calcProperties.fullCalcOnLoad = true; // Excel ricalcola comunque all'apertura
 }
 
 let excelJsP = null;
@@ -1699,7 +1784,7 @@ async function stampaExcel(focus, btn) {
     let wb, nome;
     if (focus === "eventi" || focus.startsWith("evento:")) {
       const lista = focus === "eventi" ? eventiAnno().sort((a, b) => (a.data || "").localeCompare(b.data || "")) : [eventoById(focus.slice(7))];
-      const eventi = lista.map(ev => { const st = eventStats(ev); return { ...ev, voci: st.voci, E: st.E, U: st.U, fuori: st.fuori, fuoriE: st.fuoriE, mov: S.mov.filter(m => m.evento === ev.id) }; });
+      const eventi = lista.map(ev => { const st = eventStats(ev); return { ...ev, voci: st.voci, E: st.E, U: st.U, fuori: st.fuori, fuoriE: st.fuoriE, mov: movEvento(ev.id).map(m => ({ ...m, descrizione: m.descrizione + altroEserc(m) })) }; });
       wb = buildEventi(ExcelJS, { anno: ANNO, oggi, eventi, hasMov: R("prima_nota"), singolo: focus !== "eventi" });
       nome = focus === "eventi" ? `Alkimia_${ANNO}_Eventi.xlsx` : `Alkimia_Evento_${lista[0].nome.replace(/[^\w]+/g, "_")}.xlsx`;
     } else if (focus === "tessere") {
@@ -1716,6 +1801,7 @@ async function stampaExcel(focus, btn) {
       wb = buildTessere(ExcelJS, { anno, oggi, filtro, righe, nonRinnovati: nr });
       nome = `Alkimia_Tessere_${anno}${nr ? "_non_rinnovate" : ""}.xlsx`;
     } else wb = buildWorkbook(ExcelJS, d, focus);
+    calcolaFormule(wb);
     const buf = await wb.xlsx.writeBuffer();
     const url = URL.createObjectURL(new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
     const a = document.createElement("a"); a.href = url; a.download = nome || `Alkimia_${ANNO}_${{ movimenti: "Movimenti", rendiconto: "Rendiconto", cruscotto: "Cruscotto" }[focus]}.xlsx`;
@@ -1806,7 +1892,7 @@ function vAdempimenti() {
 function bindAdem() {
   const v = $("af-vista"); if (v) v.addEventListener("change", () => { af.vista = v.value; render(); });
   app.querySelectorAll("[data-astato]").forEach(s => s.addEventListener("change", async () => {
-    const { error } = await sb.from("adempimenti").update({ stato: s.value }).eq("id", s.dataset.astato);
+    const { error } = await aggiorna("adempimenti", { stato: s.value }, "id", s.dataset.astato);
     if (error) { S.error = errMsg(error); render(); return; }
     const a = S.adem.find(x => x.id === s.dataset.astato); if (a) a.stato = s.value; render();
   }));
@@ -1864,10 +1950,11 @@ function periodoUso(evDal, evAl, usoDal, usoAl) {
 const num2 = v => (Number(v) || 0).toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 // dialog adempimento
-let edAdem = null, armAdem = false, ademMov = [];
+let edAdem = null, armAdem = false, ademMov = [], ademErr = "", ademGiro = 0;
 function campiDati(tipo, d, ev, anno) {
   const A = S.assoc || {};
-  const inp = (id, label, val, type = "text", extra = "") => `<label for="ad-${id}" ${extra}>${label}<input id="ad-${id}" type="${type}" value="${esc(val ?? "")}"></label>`;
+  // def: valore proposto in base ad anno ed evento
+  const inp = (id, label, val, type = "text", extra = "", def = null) => `<label for="ad-${id}" ${extra}>${label}<input id="ad-${id}" type="${type}" value="${esc(val ?? "")}"${def === null ? "" : ` data-def="${esc(def)}"`}></label>`;
   const chk = (id, label, on) => `<label class="check full" for="ad-${id}"><input id="ad-${id}" type="checkbox" ${on ? "checked" : ""}> ${label}</label>`;
   const evInfo = ev ? `<p class="muted" style="margin:0">Evento: <strong>${esc(ev.nome)}</strong>, ${ev.data ? rangeBreve(ev.data, ev.data_fine) : "date da inserire nell'evento"}${ev.edizione ? `, ${ev.edizione}ª edizione` : ""}. Date ed edizione si cambiano dalla scheda dell'evento.</p>` : `<p class="notice">Collega l'evento: date ed edizione dei documenti si prendono da lì.</p>`;
   if (tipo === "santo_spirito") return `<h3>Dati per il documento</h3>${evInfo}<div class="form-grid">
@@ -1879,18 +1966,19 @@ function campiDati(tipo, d, ev, anno) {
     ${inp("data_lettera", "Data della lettera", d.data_lettera || today(), "date")}
     ${inp("collaboratori", "Collaboratori", d.collaboratori ?? A.collaboratori ?? "", "text", 'class="full"')}</div>`;
   if (tipo === "contributo_rendiconto") {
+    const oggDef = `Contributo Partecipativo anno ${anno}`, iniDef = ev ? `${ev.nome} ${ev.data ? ev.data.slice(0, 4) : ""}`.trim() : "";
     const U = ademMov.filter(m => m.tipo === "U"), E = ademMov.filter(m => m.tipo === "E");
     const tU = r2(U.reduce((s, m) => s + Number(m.importo), 0)), tE = r2(E.reduce((s, m) => s + Number(m.importo), 0));
     return `<h3>Dati per i documenti</h3>${evInfo}<div class="form-grid">
-    ${inp("oggetto", "Oggetto del contributo", d.oggetto || `Contributo Partecipativo anno ${anno}`, "text", 'class="full"')}
-    ${inp("iniziativa", "Iniziativa finanziata", d.iniziativa || (ev ? `${ev.nome} ${ev.data ? ev.data.slice(0, 4) : ""}`.trim() : ""), "text", 'class="full"')}
+    ${inp("oggetto", "Oggetto del contributo", d.oggetto || oggDef, "text", 'class="full"', oggDef)}
+    ${inp("iniziativa", "Iniziativa finanziata", d.iniziativa || iniDef, "text", 'class="full"', iniDef)}
     ${inp("determina", "Determina di concessione n. (facoltativa)", d.determina || "", "text")}
     ${inp("data_firma", "Data di firma", d.data_firma || today(), "date")}
     ${chk("commerciale", "L'iniziativa ha carattere commerciale (ritenuta del 4%)", d.commerciale)}
     ${chk("entrate", "Indica anche le entrate nel bilancio consuntivo", d.entrate)}</div>
     <h3>Spese da rendicontare (${anno})</h3>
     <p class="muted" style="margin:0">Sono i movimenti dell'esercizio ${anno} segnati "Da rendicontare al Comune" in prima nota. Nel documento compare il giustificativo, se indicato.</p>
-    ${R("prima_nota") ? (U.length ? `<div class="scroll"><table>${U.map(m => `<tr><td class="muted nowrap">${dIt(m.data)}</td><td>${esc(m.documento || m.descrizione)}</td><td class="n">${fmt(m.importo)}</td></tr>`).join("")}<tr class="total"><td></td><td>Totale uscite</td><td class="n">${fmt(tU)}</td></tr>${d.entrate ? `<tr><td></td><td>Entrate da rendicontare (${E.length})</td><td class="n">${fmt(tE)}</td></tr>` : ""}</table></div>` : `<p class="notice">Nessun movimento ${anno} segnato da rendicontare: aprilo in prima nota e spunta "Da rendicontare al Comune".</p>`) : `<p class="muted">Per vedere le spese serve l'accesso alla prima nota.</p>`}`;
+    ${ademErr ? `<p class="notice bad">Spese non caricate: controlla la connessione e riapri l'adempimento. ${esc(ademErr)}</p>` : R("prima_nota") ? (U.length ? `<div class="scroll"><table>${U.map(m => `<tr><td class="muted nowrap">${dIt(m.data)}</td><td>${esc(m.documento || m.descrizione)}</td><td class="n">${fmt(m.importo)}</td></tr>`).join("")}<tr class="total"><td></td><td>Totale uscite</td><td class="n">${fmt(tU)}</td></tr>${d.entrate ? `<tr><td></td><td>Entrate da rendicontare (${E.length})</td><td class="n">${fmt(tE)}</td></tr>` : ""}</table></div>` : `<p class="notice">Nessun movimento ${anno} segnato da rendicontare: aprilo in prima nota e spunta "Da rendicontare al Comune".</p>`) : `<p class="muted">Per vedere le spese serve l'accesso alla prima nota.</p>`}`;
   }
   return "";
 }
@@ -1899,6 +1987,12 @@ function bottoniModelli(tipo) {
   if (!ms.length) return "";
   return `<h3>Genera i documenti Word</h3><div class="actions" style="justify-content:flex-start">${ms.map(([k, n]) => `<button type="button" data-genera="${k}">${n}</button>`).join("")}${tipo === "contributo_rendiconto" && R("prima_nota") ? `<button type="button" data-fascicolo="1">Fascicolo fatture (PDF)</button>` : ""}</div>
   <p class="muted" style="margin:0">Il file si scarica compilato con i dati qui sopra: rivedilo, firmalo e caricalo sul Drive dell'associazione, poi incolla il link e imposta lo stato.${S.me?.is_admin ? "" : " I dati personali del presidente li vede solo l'amministratore: nel file restano vuoti."}</p>`;
+}
+const DATE_EVENTO = ["allestimento", "uso_dal", "uso_al"];
+// dopo un cambio di anno o evento: i valori proposti (non quelli scritti a mano) e le date dell'evento si ricalcolano
+function ricalcolaDati(cambiaEvento) {
+  $("a-dati").querySelectorAll("input[id^='ad-']").forEach(i => { if ((i.dataset.def != null && i.value === i.dataset.def) || (cambiaEvento && DATE_EVENTO.includes(i.id.slice(3)))) i.value = ""; });
+  disegnaDati();
 }
 function disegnaDati() {
   const tipo = $("a-tipo").value, ev = eventoById($("a-evento").value), anno = Number($("a-anno").value) || ANNO;
@@ -1912,10 +2006,16 @@ function leggiDati() {
   return out;
 }
 async function caricaMovRend(anno) {
-  ademMov = [];
+  const giro = ++ademGiro; ademMov = []; ademErr = "";
   if (!R("prima_nota")) return;
   const r = await sb.from("movimenti").select("*").eq("esercizio", anno).eq("rendicontabile", true).order("data");
-  if (!r.error) ademMov = r.data;
+  if (giro !== ademGiro) return; // è partita una lettura più recente
+  if (r.error) ademErr = errMsg(r.error); else ademMov = r.data;
+}
+// per i documenti: senza le spese non si genera nulla
+async function speseRend(anno) {
+  await caricaMovRend(anno);
+  if (ademErr) throw new Error("le spese da rendicontare non sono state caricate. " + ademErr);
 }
 async function openAdem(a) {
   edAdem = a || null; armAdem = false;
@@ -1935,12 +2035,14 @@ async function openAdem(a) {
   $("dlg-adem").showModal();
 }
 $("a-tipo").addEventListener("change", async () => { if ($("a-tipo").value === "contributo_rendiconto") await caricaMovRend(Number($("a-anno").value) || ANNO); disegnaDati(); });
-$("a-evento").addEventListener("change", () => disegnaDati());
-$("a-anno").addEventListener("change", async () => { if ($("a-tipo").value === "contributo_rendiconto") await caricaMovRend(Number($("a-anno").value) || ANNO); disegnaDati(); });
+$("a-evento").addEventListener("change", () => ricalcolaDati(true));
+$("a-anno").addEventListener("change", async () => { if ($("a-tipo").value === "contributo_rendiconto") await caricaMovRend(Number($("a-anno").value) || ANNO); ricalcolaDati(false); });
 function rigaAdem() {
   return { titolo: $("a-titolo").value.trim(), anno: Number($("a-anno").value), tipo: $("a-tipo").value, evento: $("a-evento").value || null, scadenza: $("a-scad").value || null, stato: $("a-stato").value, link: $("a-link").value.trim(), note: $("a-note").value.trim(), dati: { ...(edAdem?.dati || {}), ...leggiDati() } };
 }
-async function salvaAdem() {
+let salvaAdemP = null; // "Salva" e "Genera" possono partire insieme: un solo salvataggio
+const salvaAdem = () => salvaAdemP ||= scriviAdem().finally(() => { salvaAdemP = null; });
+async function scriviAdem() {
   const row = rigaAdem();
   if (!row.titolo || !row.anno) { $("adem-err").textContent = "Titolo e anno sono obbligatori."; return null; }
   const r = edAdem ? await sb.from("adempimenti").update(row).eq("id", edAdem.id).select().single() : await sb.from("adempimenti").insert(row).select().single();
@@ -1949,7 +2051,7 @@ async function salvaAdem() {
   $("adem-del").hidden = false;
   return r.data;
 }
-$("form-adem").addEventListener("submit", async e => { e.preventDefault(); if (await salvaAdem()) { $("dlg-adem").close(); loadAll(); } });
+alSalva("form-adem", async () => { if (await salvaAdem()) { $("dlg-adem").close(); loadAll(); } });
 $("adem-del").addEventListener("click", async () => {
   if (!armAdem) { armAdem = true; $("adem-del").textContent = "Conferma eliminazione"; return; }
   const { error } = await sb.from("adempimenti").delete().eq("id", edAdem.id);
@@ -1960,7 +2062,7 @@ $("a-dati").addEventListener("click", async e => {
   const f = e.target.closest("[data-fascicolo]");
   if (f) {
     const testo = f.textContent; f.disabled = true; $("adem-err").textContent = "";
-    try { const a = W("adempimenti") ? await salvaAdem() : edAdem; if (a) { await caricaMovRend(a.anno); await fascicoloFatture(a, f); } }
+    try { const a = W("adempimenti") ? await salvaAdem() : edAdem; if (a) { await speseRend(a.anno); await fascicoloFatture(a, f); } }
     catch (err) { $("adem-err").textContent = "Fascicolo non creato: " + (err?.message || err); }
     finally { f.disabled = false; f.textContent = testo; }
     return;
@@ -1969,7 +2071,7 @@ $("a-dati").addEventListener("click", async e => {
   const testo = b.textContent; b.disabled = true; b.textContent = "Preparo il file…"; $("adem-err").textContent = "";
   try {
     const a = W("adempimenti") ? await salvaAdem() : edAdem; if (!a) return;
-    if (a.tipo === "contributo_rendiconto") await caricaMovRend(a.anno);
+    if (a.tipo === "contributo_rendiconto") await speseRend(a.anno);
     await generaDoc(b.dataset.genera, a);
   } catch (err) { $("adem-err").textContent = "Documento non generato: " + (err?.message || err); }
   finally { b.disabled = false; b.textContent = testo; }
@@ -2030,13 +2132,12 @@ function openAssoc() {
   CAMPI_PR.forEach(k => $("pr-" + k).value = S.pres?.[k] ?? "");
   $("assoc-err").textContent = ""; $("dlg-assoc").showModal();
 }
-$("form-assoc").addEventListener("submit", async e => {
-  e.preventDefault();
+alSalva("form-assoc", async () => {
   const as = {}, pr = {};
   CAMPI_AS.forEach(k => as[k] = $("as-" + k).value.trim());
   CAMPI_PR.forEach(k => pr[k] = $("pr-" + k).value.trim() || (k === "nato_il" ? null : ""));
   as.iban = as.iban.replace(/\s+/g, "").toUpperCase();
-  const r1 = await sb.from("associazione").update(as).eq("id", 1);
+  const r1 = await aggiorna("associazione", as, "id", 1);
   if (r1.error) { $("assoc-err").textContent = errMsg(r1.error); return; }
   const r2_ = await sb.from("presidente_privato").upsert({ id: 1, ...pr });
   if (r2_.error) { $("assoc-err").textContent = errMsg(r2_.error); return; }
@@ -2073,10 +2174,18 @@ async function caricaAllegato(movId, file, riduci = true) {
   if (r.error) { await sb.storage.from("allegati").remove([path]); throw r.error; }
   S.alleg.push(r.data); return r.data;
 }
+const rigaAlleg = a => ({ id: a.id, movimento: a.movimento, partita: a.partita, path: a.path, nome: a.nome, mime: a.mime, dimensione: a.dimensione });
 async function eliminaAllegato(a) {
-  const r = await sb.storage.from("allegati").remove([a.path]); if (r.error) throw r.error;
   const d = await sb.from("allegati").delete().eq("id", a.id); if (d.error) throw d.error;
+  const r = await sb.storage.from("allegati").remove([a.path]);
+  if (r.error) { await sb.from("allegati").insert(rigaAlleg(a)); throw r.error; }
   S.alleg = S.alleg.filter(x => x.id !== a.id);
+}
+// dopo aver eliminato un movimento o una partita: toglie i file e ricarica
+async function togliFile(paths) {
+  const rm = paths.length ? await sb.storage.from("allegati").remove(paths) : {};
+  await loadAll();
+  if (rm.error) { S.error = "Eliminazione riuscita, ma i file allegati sono rimasti nell'archivio: " + errMsg(rm.error); render(); }
 }
 function voceAlleg(a, canDel) {
   return `<li><button type="button" class="link" data-apri="${esc(a.id)}">📎 ${esc(a.nome)}</button> <span class="muted">${kb(a.dimensione)}</span>${canDel ? ` <button type="button" class="link danger-link" data-togli="${esc(a.id)}">Togli</button>` : ""}</li>`;
@@ -2211,12 +2320,12 @@ function aggiungiImpFiles(list) {
 }
 $("imp-dir").addEventListener("change", () => { aggiungiImpFiles([...$("imp-dir").files]); $("imp-dir").value = ""; });
 $("imp-files").addEventListener("change", () => { aggiungiImpFiles([...$("imp-files").files]); $("imp-files").value = ""; });
-$("form-import").addEventListener("submit", async e => {
-  e.preventDefault(); $("imp-err").textContent = "";
+alSalva("form-import", async () => {
+  $("imp-err").textContent = "";
   const sel = [...$("imp-list").querySelectorAll("[data-imp]:checked")].map(c => S.imp.find(r => r.id === c.dataset.imp)).filter(r => r && r.movimento);
   const daFare = sel.filter(r => trovaImp(r));
   if (!daFare.length) { $("imp-err").textContent = sel.length ? "Scegli prima i file o la cartella: nessun file spuntato è stato trovato." : "Nessun file spuntato."; return; }
-  $("imp-go").disabled = true; let ok = 0; const errori = [];
+  let ok = 0; const errori = [];
   for (const r of daFare) {
     $("imp-stato").textContent = `Carico ${ok + errori.length + 1} di ${daFare.length}: ${r.nome_file}`;
     try {
@@ -2225,7 +2334,6 @@ $("form-import").addEventListener("submit", async e => {
       S.imp = S.imp.filter(x => x.id !== r.id); ok++;
     } catch (err) { errori.push(`${r.nome_file}: ${err?.message || errMsg(err)}`); }
   }
-  $("imp-go").disabled = false;
   $("imp-stato").textContent = `Caricati ${ok} file.${sel.length > daFare.length ? ` ${sel.length - daFare.length} spuntati non trovati tra i file scelti.` : ""}`;
   if (errori.length) $("imp-err").textContent = errori.join(" · ");
   disegnaImport(false); render();
@@ -2368,8 +2476,7 @@ $("rb-alleg").addEventListener("click", async e => {
   if (armTogliR !== a.id) { armTogliR = a.id; b.textContent = "Conferma"; return; }
   try { await eliminaAllegato(a); armTogliR = null; disegnaAllegRimb(); render(); } catch (err) { $("rimb-err").textContent = errMsg(err); }
 });
-$("form-rimb").addEventListener("submit", async e => {
-  e.preventDefault();
+alSalva("form-rimb", async () => {
   const persona = $("rb-persona").value.trim().replace(/\s+/g, " ");
   const tess = (S.tesserati || []).find(p => nomeP(p).toLowerCase() === persona.toLowerCase() || `${p.nome} ${p.cognome}`.toLowerCase() === persona.toLowerCase());
   const row = { verso: $("rb-verso").value, persona: tess ? nomeP(tess) : persona, tesserato: tess?.id || null, data: $("rb-data").value, importo: r2(Number($("rb-importo").value)), descrizione: $("rb-desc").value.trim(), causale: $("rb-causale").value || null, evento: $("rb-evento").value || null, note: $("rb-note").value.trim() };
@@ -2386,14 +2493,12 @@ $("form-rimb").addEventListener("submit", async e => {
 });
 $("rimb-del").addEventListener("click", async () => {
   if (!armRimb) { armRimb = true; $("rimb-del").textContent = "Conferma eliminazione"; return; }
-  const xs = S.alleg.filter(a => a.partita === edRimb.id && !a.movimento);
-  if (xs.length) {
-    const rm = await sb.storage.from("allegati").remove(xs.map(a => a.path)); if (rm.error) { $("rimb-err").textContent = errMsg(rm.error); return; }
-    const d = await sb.from("allegati").delete().eq("partita", edRimb.id); if (d.error) { $("rimb-err").textContent = errMsg(d.error); return; }
-  }
+  // prima le righe, poi i file; se la partita non si elimina gli allegati tornano al loro posto
+  const d = await sb.from("allegati").delete().eq("partita", edRimb.id).is("movimento", null).select();
+  if (d.error) { $("rimb-err").textContent = errMsg(d.error); return; }
   const { error } = await sb.from("partite").delete().eq("id", edRimb.id);
-  if (error) { $("rimb-err").textContent = errMsg(error); return; }
-  rsel.delete(edRimb.id); $("dlg-rimb").close(); loadAll();
+  if (error) { if (d.data.length) await sb.from("allegati").insert(d.data.map(rigaAlleg)); $("rimb-err").textContent = errMsg(error); return; }
+  rsel.delete(edRimb.id); $("dlg-rimb").close(); await togliFile(d.data.map(a => a.path));
 });
 // finestra di chiusura
 function openRimborsa() {
@@ -2413,12 +2518,12 @@ function openRimborsa() {
   disegnaEs(); $("rs-data").onchange = disegnaEs;
   $("rs-info").textContent = `Per ogni partita viene creata in prima nota ${inc ? "un'entrata" : "un'uscita"} con il suo codice, l'evento e gli allegati.`;
   $("rimborsa-go").textContent = inc ? "Conferma incasso" : "Conferma rimborso";
-  $("rimborsa-err").textContent = ""; $("rimborsa-go").disabled = false; $("dlg-rimborsa").showModal();
+  $("rimborsa-err").textContent = ""; $("dlg-rimborsa").showModal();
 }
-$("form-rimborsa").addEventListener("submit", async e => {
-  e.preventDefault(); $("rimborsa-go").disabled = true; $("rimborsa-err").textContent = "";
+alSalva("form-rimborsa", async () => {
+  $("rimborsa-err").textContent = "";
   const { error } = await sb.rpc("chiudi_partite", { p_ids: [...rsel], p_conto: $("rs-conto").value, p_data: $("rs-data").value, p_esercizio: Number($("rs-eserc").value) });
-  if (error) { $("rimborsa-err").textContent = errMsg(error); $("rimborsa-go").disabled = false; return; }
+  if (error) { $("rimborsa-err").textContent = errMsg(error); return; }
   rsel.clear(); $("dlg-rimborsa").close(); loadAll();
 });
 
@@ -2428,6 +2533,7 @@ document.addEventListener("click", async e => {
   if (row && !e.target.closest("button, a, input, select, .tip") && matchMedia("(max-width: 700px)").matches) { const id = row.dataset.row.slice(5); openMov(S.mov.find(m => m.id === id)); return; }
   const t = e.target.closest("button"); if (!t || t.closest("dialog")) return;
   if (t.id === "btn-logout") { await sb.auth.signOut(); login = { step: "email", email: "", msg: "" }; }
+  else if (t.id === "btn-riprova") { t.disabled = true; start(S.session); }
   else if (t.id === "btn-new") openMov();
   else if (t.id === "btn-newrimb") openRimb();
   else if (t.dataset.rimb) openRimb(S.rimb.find(r => r.id === t.dataset.rimb));
@@ -2447,7 +2553,7 @@ document.addEventListener("click", async e => {
   else if (t.dataset.stampa) { e.preventDefault(); stampaExcel(t.dataset.stampa, t); }
   else if (t.dataset.sort) { const [view, k] = t.dataset.sort.split(":"); const st = SORT[view]; SORT[view] = st && st.k === k ? { k, d: -st.d } : { k, d: 1 }; render(); }
   else if (t.id === "btn-crono") { SORT.movimenti = { k: "data", d: -1 }; render(); }
-  else if (t.id === "btn-reg-more") { regLimit += 100; t.disabled = true; const r = await sb.from("registro").select("*").order("id", { ascending: false }).limit(regLimit); if (!r.error) S.registro = r.data; render(); }
+  else if (t.id === "btn-reg-more") { regLimit += 100; t.disabled = true; try { S.registro = await leggiRegistro(regLimit); S.error = ""; } catch (err) { regLimit -= 100; S.error = errMsg(err); } render(); }
   else if (t.id === "btn-csv-soci") download("Alkimia_soci.csv", csvSoci());
   else if (t.id === "btn-csv-tess") download(`Alkimia_tessere_${annoSel()}.csv`, csvTessere());
   else if (t.id === "btn-newtess") openTess(null, null, annoNuovo());
