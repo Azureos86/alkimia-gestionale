@@ -86,17 +86,28 @@ Rispondi e scrivi sempre in **italiano**: interfaccia, messaggi, commit.
 
 ## Convenzioni dell'interfaccia
 
-- Tema chiaro sempre. Su telefono (≤ 700 px): classi `hs`/`hs-i` = nascondi su telefono,
-  `ss`/`ss-i` = mostra solo su telefono; in prima nota si tocca la riga per modificare.
-  Su telefono gli elenchi (`.scroll.tall`) scorrono con la pagina: ogni tabella nuova deve stare in 440 px
-  (colonne secondarie `hs`, "Modifica" ridotto a ✎).
+- Tema chiaro sempre. Tre impaginazioni: **computer** (le modifiche pensate per il telefono non lo devono toccare),
+  **telefono dritto** (`stretto.matches`: ≤ 700 px) e **telefono in orizzontale** (`telefono.matches` ma non `stretto`),
+  dove ci sono le stesse tabelle del computer, che però scorrono con la pagina.
+- Su telefono dritto gli elenchi non sono tabelle ma `<ul class="lista">` di `riga({apre, titolo, valore, sotto, nota})`
+  (testi già passati da `esc()`): si tocca la riga per aprirla, con `apre` = `tipo:id` e il tipo descritto in `APRE`.
+  Libro soci e rendiconto sono rimasti tabelle e devono stare in 440 px: colonne secondarie `hs`, "Modifica" ridotto a ✎.
+  Classi `hs`/`hs-i` = nascondi su telefono dritto, `ss`/`ss-i` = mostra solo lì.
+- Testata di ogni sezione con `testa(titolo, comandoPrincipale, altriComandi, spiegazione)`: su telefono dritto gli altri comandi
+  e la spiegazione stanno sotto "⋯". Pulsante principale con `nuovo(id, lungo, corto)`, ricerca con `cerca(...)`,
+  filtri a scomparsa con `btnFiltri(n)`. L'ordinamento su telefono si sceglie nei filtri: `ordina(v)` + `bindOrdina()`, voci in `ORDINI`.
+  Scelte con i conteggi con `schede(...)`; parti che si aprono con `apriRiga(nome, ...)`, che restano aperte dopo un salvataggio.
+- Finestre su telefono dritto: un campo per riga, quelli corti (classe `meta`) affiancati a due a due; nel movimento i dati meno usati
+  (classe `raro`) stanno sotto "Altri dati" (`altriDati`). Importi con `inputmode="decimal"`,
+  tranne i saldi dei conti: possono essere negativi e quel tastierino non ha il segno meno.
+  Su telefono i campi devono avere testo da almeno 16 px, altrimenti iOS ingrandisce la pagina.
 - Su telefono (`telefono.matches`: ≤ 700 px, oppure touch in orizzontale alto ≤ 500 px) l'app si apre sul menu con le icone (`vMenu`, vista `menu`, indirizzo senza `#`)
   e nelle sezioni resta fisso in alto "‹ Menu"; sul computer c'è la barra delle sezioni e il menu non esiste.
   Una sezione nuova va aggiunta in `views()` e in `ICONE`. Chi ha una sola sezione non vede il menu.
   La cronologia del browser ricorda la posizione (`segnaPagina`, `tornaAlMenu`): il gesto "indietro" torna al menu
   e, se c'è una finestra aperta, chiude quella.
 - Selettore anno unico in alto (`ANNO`, salvato in localStorage) valido per tutte le sezioni.
-- Colonne ordinabili con `sh(view, key, label)` + `sortList(...)`; intestazioni fisse.
+- Colonne delle tabelle ordinabili con `sh(view, key, label)` + `sortList(...)`; sul computer le intestazioni restano fisse.
 - I codici A1–B5 mostrati come `.chip` hanno la spiegazione al passaggio del mouse / al tocco
   (`tooltipCodici`).
 - Stampe in Excel nello stile dei PDF di Andrea: file separati per movimenti, rendiconto, cruscotto,
@@ -107,7 +118,7 @@ Rispondi e scrivi sempre in **italiano**: interfaccia, messaggi, commit.
 - Dopo un salvataggio: `fatto(finestra, messaggio, DOPO.xxx)` chiude, conferma e ricarica solo i dati toccati.
   Ogni dato di `S` è descritto in `FONTI` (permesso, valore vuoto, lettura); in `DOPO` c'è cosa ricaricare.
   Una nuova tabella va aggiunta in `FONTI` e, se serve, in `DOPO`.
-- Le finestre con dati si aprono con `apri(id)`: se si chiudono con modifiche non salvate chiedono conferma.
+- Le finestre con dati si aprono con `apri(id)`: se si chiudono con modifiche non salvate chiedono conferma. Le altre con `mostra(id)`.
 - `render(true)` mantiene la posizione nell'elenco (dopo i salvataggi); `render()` riparte dall'alto.
 - Librerie esterne con `libreria(percorso)`, download con `scaricaBlob(blob, nome)`.
 - `loadAll()` raccoglie i dati in `N` e li passa in `S` tutti insieme; `ANNO` cambia solo a caricamento riuscito
@@ -120,7 +131,8 @@ Rispondi e scrivi sempre in **italiano**: interfaccia, messaggi, commit.
 
 - Controllo sintassi: estrai lo `<script>` principale ed eseguilo con `new Function(...)` in Node.
 - Prove funzionali con jsdom e un finto client Supabase (tabelle in memoria, `storage` finto).
-- Per vedere l'impaginazione: screenshot con Chrome headless, anche a larghezza iPhone.
+- Per vedere l'impaginazione: screenshot con Chrome headless a 440 px (telefono dritto), 956×440 touch (telefono in orizzontale)
+  e 1280 px (computer: se la modifica è per il telefono deve restare identico).
 
 ## Questioni aperte
 
