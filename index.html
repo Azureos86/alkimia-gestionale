@@ -127,16 +127,6 @@ input[type="date"] { -webkit-appearance: none; appearance: none; display: block;
   .brand { padding: 10px 0 6px; flex-wrap: nowrap; }
   .userbox { flex-shrink: 0; }
   .userbox span { display: none; }
-  nav { flex-wrap: nowrap; align-items: center; height: 52px; padding: 0; }
-  nav strong { font: 600 19px var(--font-display); }
-  .in-menu nav a, .in-sezione nav a, .in-sezione .brand { display: none; }
-  .in-sezione { position: sticky; top: 0; z-index: 10; } /* "‹ Menu" sempre a portata di mano */
-  #btn-menu { display: flex; align-items: center; gap: 2px; min-height: 44px; margin-left: -6px; padding: 0 12px 0 0; border: 0; background: none; color: var(--accent); font-size: 17px; font-weight: 600; }
-  #btn-menu svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
-  .menu-tel { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-  .menu-tel a { display: grid; justify-items: center; align-content: center; gap: 8px; min-height: clamp(92px, 13.5vh, 124px); padding: 8px 6px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; color: var(--ink); font-weight: 600; text-align: center; text-decoration: none; }
-  .menu-tel a:active { background: var(--accent-soft); }
-  .menu-tel svg { width: 54px; height: 54px; padding: 11px; border-radius: 14px; background: var(--accent-soft); fill: none; stroke: var(--accent); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
   main { padding-top: 14px; gap: 14px; }
   .panel { padding: 14px; border-radius: 10px; }
   .panel-head h2 { font-size: 19px; }
@@ -160,6 +150,20 @@ input[type="date"] { -webkit-appearance: none; appearance: none; display: block;
   dialog .actions { position: sticky; bottom: 0; background: var(--surface); padding: 10px 0 calc(4px + env(safe-area-inset-bottom)); margin-top: auto; border-top: 1px solid var(--line); }
   .form-grid { grid-template-columns: 1fr; }
 }
+/* telefono, dritto o in orizzontale (stessa condizione di "telefono" nel codice) */
+@media (max-width: 700px), (max-width: 1000px) and (max-height: 500px) and (pointer: coarse) {
+  nav { flex-wrap: nowrap; align-items: center; height: 52px; padding: 0; }
+  nav strong { font: 600 19px var(--font-display); }
+  .in-menu nav a, .in-sezione nav a, .in-sezione .brand { display: none; }
+  .in-sezione { position: sticky; top: 0; z-index: 10; } /* "‹ Menu" sempre a portata di mano */
+  #btn-menu { display: flex; align-items: center; gap: 2px; min-height: 44px; margin-left: -6px; padding: 0 12px 0 0; border: 0; background: none; color: var(--accent); font-size: 17px; font-weight: 600; }
+  #btn-menu svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+  .menu-tel { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .menu-tel a { display: grid; justify-items: center; align-content: center; gap: 8px; min-height: clamp(92px, 13.5vh, 124px); padding: 8px 6px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; color: var(--ink); font-weight: 600; text-align: center; text-decoration: none; }
+  .menu-tel a:active { background: var(--accent-soft); }
+  .menu-tel svg { width: 54px; height: 54px; padding: 11px; border-radius: 14px; background: var(--accent-soft); fill: none; stroke: var(--accent); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+}
+@media (min-width: 701px) { .menu-tel { grid-template-columns: repeat(5, 1fr); } .menu-tel a { min-height: clamp(92px, 27vh, 124px); } }
 .scroll.tall { max-height: calc(100vh - 150px); overflow: auto; }
 .scroll.tall thead th { position: sticky; top: 0; background: var(--surface); z-index: 1; box-shadow: inset 0 -1px 0 var(--line); }
 @media (max-width: 700px) { .scroll.tall { max-height: none; overflow: visible; } } /* su telefono scorre la pagina, non il riquadro */
@@ -766,7 +770,7 @@ function views() {
   return v;
 }
 // senza #sezione nell'indirizzo: sul telefono si apre il menu con le icone, sul computer la prima sezione
-const telefono = matchMedia("(max-width: 700px)");
+const telefono = matchMedia("(max-width: 700px), (max-width: 1000px) and (max-height: 500px) and (pointer: coarse)"); // dritto o in orizzontale
 const conMenu = () => views().length > 1; // con una sola sezione il menu non serve
 function current() { const vs = views().map(x => x[0]); const h = location.hash.slice(1); return vs.includes(h) ? h : telefono.matches && conMenu() ? "menu" : vs[0]; }
 let vista; // la vista disegnata adesso
@@ -2559,7 +2563,7 @@ alSalva("form-rimborsa", async () => {
 // ---------- click ----------
 document.addEventListener("click", async e => {
   const row = e.target.closest("tr[data-row]");
-  if (row && !e.target.closest("button, a, input, select, .tip") && telefono.matches) { const id = row.dataset.row.slice(5); openMov(S.mov.find(m => m.id === id)); return; }
+  if (row && !e.target.closest("button, a, input, select, .tip") && matchMedia("(max-width: 700px)").matches) { const id = row.dataset.row.slice(5); openMov(S.mov.find(m => m.id === id)); return; }
   const t = e.target.closest("button"); if (!t || t.closest("dialog")) return;
   if (t.id === "btn-logout") { await sb.auth.signOut(); login = { step: "email", email: "", msg: "" }; }
   else if (t.id === "btn-menu") { t.disabled = true; tornaAlMenu(); }
@@ -2607,7 +2611,7 @@ window.addEventListener("hashchange", () => {
   }
   render(); if (nuova || vista === "menu") window.scrollTo(0, 0);
 });
-// ruotando il telefono si passa dal menu alla barra delle sezioni e viceversa
+// se la finestra si allarga o si stringe si passa dal menu alla barra delle sezioni e viceversa
 telefono.addEventListener("change", () => { if (vista && current() !== vista) render(); });
 segnaPagina();
 
