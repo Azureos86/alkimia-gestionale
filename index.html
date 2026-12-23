@@ -153,10 +153,13 @@ input[type="date"] { -webkit-appearance: none; appearance: none; display: block;
   dialog form { padding: calc(14px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom)); min-height: 100%; align-content: start; }
   dialog .actions { position: sticky; bottom: 0; background: var(--surface); padding: 10px 0 calc(4px + env(safe-area-inset-bottom)); margin-top: auto; border-top: 1px solid var(--line); }
   .form-grid { grid-template-columns: 1fr; }
-  .scroll.tall { max-height: none; overflow: visible; }
 }
 .scroll.tall { max-height: calc(100vh - 150px); overflow: auto; }
 .scroll.tall thead th { position: sticky; top: 0; background: var(--surface); z-index: 1; box-shadow: inset 0 -1px 0 var(--line); }
+@media (max-width: 700px) { .scroll.tall { max-height: none; overflow: visible; } } /* su telefono scorre la pagina, non il riquadro */
+@media (max-width: 700px) { .spezza { overflow-wrap: anywhere; } .scroll.tall .stato-sel { width: 112px; } }
+@media (max-width: 430px) { .scroll.tall { overflow-x: auto; } } /* telefoni stretti: se serve, solo la tabella scorre di lato */
+@media (max-width: 400px) { .scroll.tall td.n { font-size: 13px; } .scroll.tall td, .scroll.tall th { padding-left: 3px; padding-right: 3px; } }
 th button.sort { all: unset; cursor: pointer; display: inline-flex; gap: 4px; align-items: center; }
 th button.sort:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 th button.sort .arr { opacity: .35; font-size: 10px; }
@@ -1050,14 +1053,14 @@ function vTessere() {
   if (tf.vista === "non_rinnovati") {
     const rows = sortList("nonrinn", nonRinnovati.filter(match), { persona: nomeP, email: p => p.email || "", telefono: p => p.telefono || "" });
     body = `<p class="muted">${rows.length} persone avevano la tessera ${anno - 1} e non ancora la ${anno}.</p>
-    <div class="scroll tall"><table><thead><tr>${sh("nonrinn", "persona", "Persona")}${sh("nonrinn", "email", "Email")}${sh("nonrinn", "telefono", "Telefono")}${w ? "<th></th>" : ""}</tr></thead><tbody>
-    ${rows.map(p => `<tr><td><button class="link nome" data-persona="${esc(p.id)}">${esc(nomeP(p))}</button>${p.socio_numero ? ` <span class="chip">Socio</span>` : ""}</td><td>${esc(p.email || "")}</td><td>${esc(p.telefono || "")}</td>${w ? `<td><button class="link" data-rinnova="${esc(p.id)}">Registra tessera ${anno}</button></td>` : ""}</tr>`).join("")}</tbody></table></div>`;
+    <div class="scroll tall"><table><thead><tr>${sh("nonrinn", "persona", "Persona")}${sh("nonrinn", "email", "Email", "hs")}${sh("nonrinn", "telefono", "Telefono", "hs")}${w ? "<th></th>" : ""}</tr></thead><tbody>
+    ${rows.map(p => `<tr><td><button class="link nome" data-persona="${esc(p.id)}">${esc(nomeP(p))}</button>${p.socio_numero ? ` <span class="chip">Socio</span>` : ""}<span class="ss-i muted spezza">${[p.email, p.telefono].filter(Boolean).map(x => "<br>" + esc(x)).join("")}</span></td><td class="hs">${esc(p.email || "")}</td><td class="hs">${esc(p.telefono || "")}</td>${w ? `<td><button class="link" data-rinnova="${esc(p.id)}">Registra tessera ${anno}</button></td>` : ""}</tr>`).join("")}</tbody></table></div>`;
   } else {
     const rows = cur.filter(t => tf.vista !== "da_pagare" || t.stato === "da_pagare").map(t => ({ t, p: personaById(t.tesserato_id) })).filter(x => match(x.p))
       .sort((a, b) => (a.t.numero ?? 9999) - (b.t.numero ?? 9999) || nomeP(a.p).localeCompare(nomeP(b.p)));
     const rowsS = sortList("tessere", rows, { numero: x => x.t.numero ?? 9999, persona: x => nomeP(x.p), email: x => x.p?.email || "", telefono: x => x.p?.telefono || "", stato: x => STATI[x.t.stato], importo: x => x.t.importo ?? -1, data: x => x.t.data_pagamento || "" });
     body = rows.length ? `<div class="scroll tall"><table><thead><tr>${sh("tessere", "numero", "N.", "n")}${sh("tessere", "persona", "Persona")}${sh("tessere", "email", "Email", "hs")}${sh("tessere", "telefono", "Telefono", "hs")}${sh("tessere", "stato", "Stato")}${sh("tessere", "importo", "Importo", "n")}${sh("tessere", "data", "Pagata il", "hs")}${w ? "<th></th>" : ""}</tr></thead><tbody>
-    ${rowsS.map(({ t, p }) => `<tr><td class="n">${t.numero ?? ""}</td><td><button class="link nome" data-persona="${esc(t.tesserato_id)}">${esc(nomeP(p))}</button>${p?.socio_numero ? ` <span class="chip">Socio</span>` : ""}${prevIds.has(t.tesserato_id) ? "" : ` <span class="chip b">Nuovo</span>`}${t.note ? `<br><span class="muted">${esc(t.note)}</span>` : ""}</td>
+    ${rowsS.map(({ t, p }) => `<tr><td class="n">${t.numero ?? ""}</td><td><button class="link nome" data-persona="${esc(t.tesserato_id)}">${esc(nomeP(p))}</button>${p?.socio_numero ? ` <span class="chip">Socio</span>` : ""}${prevIds.has(t.tesserato_id) ? "" : ` <span class="chip b">Nuovo</span>`}${t.note ? `<br><span class="muted spezza">${esc(t.note)}</span>` : ""}</td>
       <td class="hs">${esc(p?.email || "")}</td><td class="hs">${esc(p?.telefono || "")}</td>
       <td>${t.stato === "pagata" ? `<span class="chip ok">Pagata</span>` : t.stato === "onoraria" ? `<span class="chip">Onoraria</span>` : `<span class="chip ko">Da pagare</span>`}</td>
       <td class="n">${t.importo != null ? fmt(t.importo) : ""}</td><td class="muted hs">${dIt(t.data_pagamento)}</td>
@@ -1110,7 +1113,7 @@ function vRegistro() {
   const desc = r => { const d = r.dopo || r.prima || {}; if (r.tabella === "tessere") return `Tessera ${d.anno} · ${nomeP(personaById(d.tesserato_id)) || ""}`; if (r.tabella === "adempimenti") return `${d.titolo} (${d.anno})`; if (r.tabella === "presidente_privato") return "dati personali"; if (r.tabella === "allegati") return d.nome; return d.descrizione || d.nome && (d.cognome ? d.cognome + " " + d.nome : d.nome) || d.email || ""; };
   return `<section class="panel"><h2>Registro modifiche</h2><p class="muted">Le ultime ${S.registro.length} operazioni, con chi le ha fatte.</p>
     <div class="scroll tall"><table><thead><tr>${sh("registro", "ts", "Quando")}${sh("registro", "chi", "Chi")}${sh("registro", "sez", "Sezione")}${sh("registro", "op", "Operazione")}<th>Elemento</th></tr></thead>
-    <tbody>${sortList("registro", S.registro, { ts: r => r.id, chi: r => r.utente || "", sez: r => TB[r.tabella] || r.tabella, op: r => AZ[r.azione] || r.azione }).map(r => `<tr><td class="muted">${new Date(r.ts).toLocaleString("it-IT", { dateStyle: "short", timeStyle: "short" })}</td><td>${esc(r.utente || "script iniziale")}</td><td>${TB[r.tabella] || esc(r.tabella)}</td><td>${AZ[r.azione] || esc(r.azione)}</td><td>${esc(desc(r))}</td></tr>`).join("")}</tbody></table></div>
+    <tbody>${sortList("registro", S.registro, { ts: r => r.id, chi: r => r.utente || "", sez: r => TB[r.tabella] || r.tabella, op: r => AZ[r.azione] || r.azione }).map(r => `<tr><td class="muted">${new Date(r.ts).toLocaleString("it-IT", { dateStyle: "short", timeStyle: "short" })}</td><td class="spezza">${esc(r.utente || "script iniziale")}</td><td>${TB[r.tabella] || esc(r.tabella)}</td><td>${AZ[r.azione] || esc(r.azione)}</td><td class="spezza">${esc(desc(r))}</td></tr>`).join("")}</tbody></table></div>
     ${S.registro.length >= regLimit ? `<div><button id="btn-reg-more">Mostra altre 100</button></div>` : ""}</section>`;
 }
 
@@ -1886,7 +1889,7 @@ function vAdempimenti() {
       <td><strong>${esc(a.titolo)}</strong>${a.note ? `<br><span class="muted">${esc(a.note)}</span>` : ""}${ev ? `<span class="ss-i"><br><span class="muted">${esc(ev.nome)}</span></span>` : ""}</td>
       <td class="hs">${ev ? esc(ev.nome) : ""}</td><td class="nowrap">${scadChip(a)}</td><td>${statoCell(a, w)}</td>
       <td class="hs">${a.link ? `<a href="${esc(a.link)}" target="_blank" rel="noopener">Apri</a>` : ""}</td>
-      <td class="nowrap"><button class="link" data-adem="${esc(a.id)}">${w && mod ? "Prepara documenti" : w ? "Modifica" : "Dettagli"}</button></td></tr>`; }).join("")}
+      <td class="nowrap"><button class="link" data-adem="${esc(a.id)}" aria-label="${w && mod ? "Prepara documenti" : w ? "Modifica" : "Dettagli"}"><span class="hs-i">${w && mod ? "Prepara documenti" : w ? "Modifica" : "Dettagli"}</span><span class="ss-i" aria-hidden="true">${w ? "✎" : "Vedi"}</span></button></td></tr>`; }).join("")}
     </tbody></table></div>` : `<p class="muted">${tutti.length ? "Nessun adempimento con questo filtro." : `Nessun adempimento per il ${ANNO}.${w ? " Crea l'elenco standard per partire dalla lista di ogni anno." : ""}`}</p>`}
   </section>`;
 }
@@ -2374,10 +2377,10 @@ function vPartite() {
     ${perPers.size ? `<div class="rimb-pers">${[...perPers].sort((a, b) => a[0].localeCompare(b[0])).map(([p, x]) => `<div class="rimb-p"><strong>${esc(p)}</strong>${["da_restituire", "da_incassare"].filter(v => x[v]).map(v => ` <span class="${VERSO[v].segno}" title="${VERSO[v].nome}">${v === "da_restituire" ? "gli dobbiamo" : "ci deve"} ${fmt(x[v])}</span>${w ? ` <button class="link" data-rsel-pers="${esc(p)}" data-rsel-verso="${v}">Seleziona</button>` : ""}`).join(" ·")}</div>`).join("")}</div>` : ""}
     ${pend.length ? `<div class="scroll tall"><table><thead><tr>${w ? `<th></th>` : ""}${sh("rimb", "data", "Data")}${sh("rimb", "persona", "Chi")}${sh("rimb", "descrizione", "Descrizione")}${sh("rimb", "verso", "Tipo", "hs")}<th class="hs">Codice</th>${sh("rimb", "importo", "Importo", "n")}${w ? "<th></th>" : ""}</tr></thead><tbody>
       ${pend.map(r => `<tr>${w ? `<td><input type="checkbox" data-rsel="${esc(r.id)}" ${rsel.has(r.id) ? "checked" : ""} aria-label="Seleziona ${esc(r.descrizione)}"></td>` : ""}
-        <td class="nowrap">${dIt(r.data)}</td><td>${esc(r.persona)}</td>
+        <td class="nowrap">${dIt(r.data).slice(0, 6)}<span class="hs-i">${r.data.slice(0, 2)}</span>${r.data.slice(2, 4)}</td><td>${esc(r.persona)}</td>
         <td>${esc(r.descrizione)}${clip(r)}<span class="ss-i"><br>${chipV(r.verso)}</span>${r.evento ? `<br><span class="muted">${esc(eventoById(r.evento)?.nome || "")}</span>` : ""}${r.note ? `<br><span class="muted">${esc(r.note)}</span>` : ""}</td>
         <td class="hs">${chipV(r.verso)}</td><td class="hs">${chipC(r.causale)}</td><td class="n ${VERSO[r.verso].segno}">${fmt(r.importo)}</td>
-        ${w ? `<td class="nowrap"><button class="link" data-rimb="${esc(r.id)}">Modifica</button></td>` : ""}</tr>`).join("")}
+        ${w ? `<td class="nowrap"><button class="link" data-rimb="${esc(r.id)}" aria-label="Modifica"><span class="hs-i">Modifica</span><span class="ss-i" aria-hidden="true">✎</span></button></td>` : ""}</tr>`).join("")}
     </tbody></table></div>
     ${w ? `<div class="actions" style="justify-content:flex-start;margin-top:10px"><button class="primary" id="btn-rimborsa" disabled>Chiudi le partite selezionate</button><span class="muted" id="rsel-info">Seleziona le partite di una persona.</span></div>` : ""}`
     : `<p class="muted">Nessuna partita aperta.</p>`}

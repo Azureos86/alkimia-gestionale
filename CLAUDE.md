@@ -88,6 +88,8 @@ Rispondi e scrivi sempre in **italiano**: interfaccia, messaggi, commit.
 
 - Tema chiaro sempre. Su telefono (≤ 700 px): classi `hs`/`hs-i` = nascondi su telefono,
   `ss`/`ss-i` = mostra solo su telefono; in prima nota si tocca la riga per modificare.
+  Su telefono gli elenchi (`.scroll.tall`) scorrono con la pagina: ogni tabella nuova deve stare in 440 px
+  (colonne secondarie `hs`, "Modifica" ridotto a ✎).
 - Selettore anno unico in alto (`ANNO`, salvato in localStorage) valido per tutte le sezioni.
 - Colonne ordinabili con `sh(view, key, label)` + `sortList(...)`; intestazioni fisse.
 - I codici A1–B5 mostrati come `.chip` hanno la spiegazione al passaggio del mouse / al tocco
