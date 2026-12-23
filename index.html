@@ -127,10 +127,16 @@ input[type="date"] { -webkit-appearance: none; appearance: none; display: block;
   .brand { padding: 10px 0 6px; flex-wrap: nowrap; }
   .userbox { flex-shrink: 0; }
   .userbox span { display: none; }
-  nav { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; padding-bottom: 6px; }
-  nav::-webkit-scrollbar { display: none; }
-  nav a { white-space: nowrap; flex: none; padding: 8px 12px; }
-  .anno-sel { position: sticky; right: 0; background: var(--surface); padding-left: 8px; }
+  nav { flex-wrap: nowrap; align-items: center; height: 52px; padding: 0; }
+  nav strong { font: 600 19px var(--font-display); }
+  .in-menu nav a, .in-sezione nav a, .in-sezione .brand { display: none; }
+  .in-sezione { position: sticky; top: 0; z-index: 10; } /* "‹ Menu" sempre a portata di mano */
+  #btn-menu { display: flex; align-items: center; gap: 2px; min-height: 44px; margin-left: -6px; padding: 0 12px 0 0; border: 0; background: none; color: var(--accent); font-size: 17px; font-weight: 600; }
+  #btn-menu svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+  .menu-tel { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .menu-tel a { display: grid; justify-items: center; align-content: center; gap: 8px; min-height: clamp(92px, 13.5vh, 124px); padding: 8px 6px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; color: var(--ink); font-weight: 600; text-align: center; text-decoration: none; }
+  .menu-tel a:active { background: var(--accent-soft); }
+  .menu-tel svg { width: 54px; height: 54px; padding: 11px; border-radius: 14px; background: var(--accent-soft); fill: none; stroke: var(--accent); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
   main { padding-top: 14px; gap: 14px; }
   .panel { padding: 14px; border-radius: 10px; }
   .panel-head h2 { font-size: 19px; }
@@ -158,6 +164,7 @@ input[type="date"] { -webkit-appearance: none; appearance: none; display: block;
 .scroll.tall thead th { position: sticky; top: 0; background: var(--surface); z-index: 1; box-shadow: inset 0 -1px 0 var(--line); }
 @media (max-width: 700px) { .scroll.tall { max-height: none; overflow: visible; } } /* su telefono scorre la pagina, non il riquadro */
 @media (max-width: 700px) { .spezza { overflow-wrap: anywhere; } .scroll.tall .stato-sel { width: 112px; } }
+@media (min-width: 431px) and (max-width: 700px) { .in-sezione ~ .wrap .scroll.tall thead th { top: calc(52px + env(safe-area-inset-top)); } } /* sotto la barra "‹ Menu" */
 @media (max-width: 430px) { .scroll.tall { overflow-x: auto; } } /* telefoni stretti: se serve, solo la tabella scorre di lato */
 @media (max-width: 400px) { .scroll.tall td.n { font-size: 13px; } .scroll.tall td, .scroll.tall th { padding-left: 3px; padding-right: 3px; } }
 th button.sort { all: unset; cursor: pointer; display: inline-flex; gap: 4px; align-items: center; }
@@ -758,7 +765,45 @@ function views() {
   if (S.me?.is_admin) v.push(["utenti", "Utenti"], ["registro", "Registro modifiche"]);
   return v;
 }
-function current() { const vs = views().map(x => x[0]); const h = location.hash.slice(1); return vs.includes(h) ? h : vs[0]; }
+// senza #sezione nell'indirizzo: sul telefono si apre il menu con le icone, sul computer la prima sezione
+const telefono = matchMedia("(max-width: 700px)");
+const conMenu = () => views().length > 1; // con una sola sezione il menu non serve
+function current() { const vs = views().map(x => x[0]); const h = location.hash.slice(1); return vs.includes(h) ? h : telefono.matches && conMenu() ? "menu" : vs[0]; }
+let vista; // la vista disegnata adesso
+const ICONE = {
+  cruscotto: '<path d="M4.6 18.5a9 9 0 1 1 14.8 0M12 14.5l4-5"/><circle cx="12" cy="14.5" r="1.2"/>',
+  movimenti: '<path d="M12 6.5C10 5 7 4.5 3.5 5v13.5c3.5-.5 6.5 0 8.5 1.5 2-1.5 5-2 8.5-1.5V5C17 4.5 14 5 12 6.5zM12 6.5V20"/>',
+  partite: '<path d="M4 8.5h15.5L15.5 4.5M20 15.5H4.5l4 4"/>',
+  eventi: '<rect x="3.5" y="5" width="17" height="15.5" rx="2"/><path d="M3.5 9.5h17M8 3v4M16 3v4M12 12l.9 1.8 2 .3-1.45 1.4.35 2-1.8-.95-1.8.95.35-2-1.45-1.4 2-.3z"/>',
+  tessere: '<rect x="2.5" y="5" width="19" height="14" rx="2"/><circle cx="8" cy="10.5" r="2"/><path d="M5 16c.4-1.7 1.5-2.5 3-2.5s2.6.8 3 2.5M14.5 10H18M14.5 14H18"/>',
+  adempimenti: '<rect x="4.5" y="4.5" width="15" height="16.5" rx="2"/><path d="M9 4.5V3h6v1.5M8.5 13l2.5 2.5 4.5-5"/>',
+  rendiconto: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M9 17v-2.5M12 17v-5M15 17v-3.5"/>',
+  soci: '<circle cx="9" cy="8" r="3.2"/><path d="M2.5 19.5c.4-3.5 2.9-5.5 6.5-5.5s6.1 2 6.5 5.5M15.5 5a3.2 3.2 0 0 1 0 6M18 14.5c2 .8 3.2 2.5 3.5 5"/>',
+  utenti: '<circle cx="7.5" cy="15.5" r="4"/><path d="M10.5 12.5 20 3M16 7l3 3M13.5 9.5l2 2"/>',
+  registro: '<path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1L3.5 8.5M3.5 4v4.5H8M12 7.5V12l3 2"/>'
+};
+function vMenu() {
+  return `<section class="menu-tel" aria-label="Menu principale">${views().map(([k, n]) => `<a href="#${k}"><svg viewBox="0 0 24 24" aria-hidden="true">${ICONE[k] || ""}</svg>${n}</a>`).join("")}</section>`;
+}
+// Ogni pagina della cronologia ricorda la sua posizione e quella del menu da cui si è partiti:
+// così "‹ Menu" torna davvero indietro, senza accumulare pagine da ripercorrere con il gesto "indietro".
+let qui = { pos: -1, menu: null };
+function segnaPagina() { // true se la pagina è nuova, false se ci si è tornati
+  const nuova = history.state?.pos == null, pos = qui.pos + 1;
+  if (nuova) history.replaceState({ pos, menu: location.hash.length > 1 ? qui.menu : pos }, "");
+  qui = history.state;
+  return nuova;
+}
+function tornaAlMenu() {
+  const qua = () => { // il menu prende il posto della pagina aperta
+    history.replaceState({ pos: qui.pos, menu: qui.pos }, "", location.pathname + location.search);
+    qui = history.state; render(); window.scrollTo(0, 0);
+  };
+  if (qui.menu == null || qui.menu >= qui.pos) return qua(); // si è arrivati qui senza passare dal menu
+  const attesa = setTimeout(qua, 500); // di riserva, se il browser non torna indietro
+  window.addEventListener("hashchange", () => clearTimeout(attesa), { once: true });
+  history.go(qui.menu - qui.pos);
+}
 
 // tieni = true: resta alla stessa altezza dell'elenco (dopo un salvataggio)
 function render(tieni = false) {
@@ -769,20 +814,22 @@ function render(tieni = false) {
   window.scrollTo(window.scrollX, pos[2]);
 }
 function disegna() {
-  const ub = $("userbox");
+  const ub = $("userbox"), testata = document.querySelector("header.top");
+  vista = undefined; testata.classList.remove("in-menu", "in-sezione");
   if (!S.session) { $("nav").innerHTML = ""; ub.innerHTML = ""; app.innerHTML = vLogin(); bindLogin(); return; }
   ub.innerHTML = `<span>${esc(S.me?.nome || S.session.user.email)}</span><button id="btn-logout">Esci</button>`;
   if (!S.me && S.attesaMe) { $("nav").innerHTML = ""; app.innerHTML = `<p class="muted">Caricamento…</p>`; return; }
   if (!S.me && S.error) { $("nav").innerHTML = ""; app.innerHTML = `<section class="panel login"><h2>Connessione non riuscita</h2><p>Non riesco a leggere i tuoi permessi. Controlla la connessione e riprova tra poco.</p><p class="muted">${esc(S.error)}</p><button class="primary" id="btn-riprova">Riprova</button></section>`; return; }
   if (!S.me) { $("nav").innerHTML = ""; app.innerHTML = `<section class="panel login"><h2>Accesso non abilitato</h2><p>L'indirizzo <strong>${esc(S.session.user.email)}</strong> non è ancora abilitato al gestionale. Chiedi al tesoriere di aggiungerti.</p></section>`; return; }
-  const vs = views(), v = current();
+  const vs = views(), v = vista = current();
+  if (conMenu()) testata.classList.add(v === "menu" ? "in-menu" : "in-sezione");
   const anni = [...new Set([...(S.anni || []), ANNO, annoRichiesto])].sort((a, b) => b - a);
-  $("nav").innerHTML = vs.map(([k, n]) => `<a href="#${k}" ${k === v ? 'aria-current="page"' : ""}>${n}</a>`).join("") +
+  $("nav").innerHTML = (v === "menu" ? `<strong>Menu principale</strong>` : conMenu() ? `<button type="button" class="ss-i" id="btn-menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>Menu</button>` : "") + vs.map(([k, n]) => `<a href="#${k}" ${k === v ? 'aria-current="page"' : ""}>${n}</a>`).join("") +
     `<label class="anno-sel" for="anno-sel">Anno <select id="anno-sel">${anni.map(a => `<option ${a === annoRichiesto ? "selected" : ""}>${a}</option>`).join("")}</select></label>`;
   $("anno-sel").addEventListener("change", e => setAnno(Number(e.target.value)));
   let html = S.error ? `<p class="notice bad">${esc(S.error)}</p>` : "";
   if (!v) { app.innerHTML = html + `<section class="panel"><p>Il tuo utente non ha ancora moduli abilitati.</p></section>`; return; }
-  html += ({ cruscotto: vCruscotto, movimenti: vMovimenti, eventi: vEventi, rendiconto: vRendiconto, soci: vSoci, tessere: vTessere, adempimenti: vAdempimenti, partite: vPartite, utenti: vUtenti, registro: vRegistro })[v]();
+  html += ({ menu: vMenu, cruscotto: vCruscotto, movimenti: vMovimenti, eventi: vEventi, rendiconto: vRendiconto, soci: vSoci, tessere: vTessere, adempimenti: vAdempimenti, partite: vPartite, utenti: vUtenti, registro: vRegistro })[v]();
   app.innerHTML = html;
   tooltipCodici(app);
   if (v === "movimenti") bindFilters();
@@ -2512,9 +2559,10 @@ alSalva("form-rimborsa", async () => {
 // ---------- click ----------
 document.addEventListener("click", async e => {
   const row = e.target.closest("tr[data-row]");
-  if (row && !e.target.closest("button, a, input, select, .tip") && matchMedia("(max-width: 700px)").matches) { const id = row.dataset.row.slice(5); openMov(S.mov.find(m => m.id === id)); return; }
+  if (row && !e.target.closest("button, a, input, select, .tip") && telefono.matches) { const id = row.dataset.row.slice(5); openMov(S.mov.find(m => m.id === id)); return; }
   const t = e.target.closest("button"); if (!t || t.closest("dialog")) return;
   if (t.id === "btn-logout") { await sb.auth.signOut(); login = { step: "email", email: "", msg: "" }; }
+  else if (t.id === "btn-menu") { t.disabled = true; tornaAlMenu(); }
   else if (t.id === "btn-riprova") { t.disabled = true; start(S.session); }
   else if (t.id === "btn-new") openMov();
   else if (t.id === "btn-newrimb") openRimb();
@@ -2547,7 +2595,21 @@ document.addEventListener("click", async e => {
   else if (t.id === "btn-assoc") openAssoc();
   else if (t.dataset.rinnova) openTess(null, personaById(t.dataset.rinnova), ANNO);
 });
-window.addEventListener("hashchange", () => render());
+window.addEventListener("hashchange", () => {
+  const da = qui, nuova = segnaPagina();
+  if (!telefono.matches) return render();
+  if (vista && current() === vista) return;
+  const d = document.querySelector("dialog[open]");
+  if (d) { // gesto "indietro" con una finestra aperta: riguarda la finestra, la sezione sotto resta quella
+    if (puoiChiudere(d)) d.close();
+    if (da.pos !== qui.pos) history.go(da.pos - qui.pos);
+    return;
+  }
+  render(); if (nuova || vista === "menu") window.scrollTo(0, 0);
+});
+// ruotando il telefono si passa dal menu alla barra delle sezioni e viceversa
+telefono.addEventListener("change", () => { if (vista && current() !== vista) render(); });
+segnaPagina();
 
 // ---------- avvio ----------
 let started = false;

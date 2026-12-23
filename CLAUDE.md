@@ -90,6 +90,11 @@ Rispondi e scrivi sempre in **italiano**: interfaccia, messaggi, commit.
   `ss`/`ss-i` = mostra solo su telefono; in prima nota si tocca la riga per modificare.
   Su telefono gli elenchi (`.scroll.tall`) scorrono con la pagina: ogni tabella nuova deve stare in 440 px
   (colonne secondarie `hs`, "Modifica" ridotto a ✎).
+- Su telefono (≤ 700 px, `telefono.matches`) l'app si apre sul menu con le icone (`vMenu`, vista `menu`, indirizzo senza `#`)
+  e nelle sezioni resta fisso in alto "‹ Menu"; sul computer c'è la barra delle sezioni e il menu non esiste.
+  Una sezione nuova va aggiunta in `views()` e in `ICONE`. Chi ha una sola sezione non vede il menu.
+  La cronologia del browser ricorda la posizione (`segnaPagina`, `tornaAlMenu`): il gesto "indietro" torna al menu
+  e, se c'è una finestra aperta, chiude quella.
 - Selettore anno unico in alto (`ANNO`, salvato in localStorage) valido per tutte le sezioni.
 - Colonne ordinabili con `sh(view, key, label)` + `sortList(...)`; intestazioni fisse.
 - I codici A1–B5 mostrati come `.chip` hanno la spiegazione al passaggio del mouse / al tocco
