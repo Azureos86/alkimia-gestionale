@@ -97,6 +97,12 @@ Rispondi e scrivi sempre in **italiano**: interfaccia, messaggi, commit.
 - Le finestre (`<dialog>`) hanno i loro listener: il gestore globale dei click ignora i click dentro i dialog.
 - Salvataggi: le finestre usano `alSalva(form, fn)` (un solo invio alla volta) e gli update passano da
   `aggiorna(tabella, riga, colonna, valore)`, che segnala se la riga non esiste più.
+- Dopo un salvataggio: `fatto(finestra, messaggio, DOPO.xxx)` chiude, conferma e ricarica solo i dati toccati.
+  Ogni dato di `S` è descritto in `FONTI` (permesso, valore vuoto, lettura); in `DOPO` c'è cosa ricaricare.
+  Una nuova tabella va aggiunta in `FONTI` e, se serve, in `DOPO`.
+- Le finestre con dati si aprono con `apri(id)`: se si chiudono con modifiche non salvate chiedono conferma.
+- `render(true)` mantiene la posizione nell'elenco (dopo i salvataggi); `render()` riparte dall'alto.
+- Librerie esterne con `libreria(percorso)`, download con `scaricaBlob(blob, nome)`.
 - `loadAll()` raccoglie i dati in `N` e li passa in `S` tutti insieme; `ANNO` cambia solo a caricamento riuscito
   (nel frattempo l'anno scelto è in `annoRichiesto`).
 - Eliminazioni con allegati: prima le righe nel database, poi i file nello Storage.
