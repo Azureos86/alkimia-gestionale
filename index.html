@@ -1032,7 +1032,7 @@ function vCruscotto() {
   const prossimo = R("eventi") ? (evs.find(e => (e.data || "") >= today()) || evs[evs.length - 1]) : null;
   const ultimi = R("prima_nota") ? S.mov.slice(stretto.matches ? -4 : -6).reverse() : [];
   const righeConti = `${Object.entries(CONTI).map(([k, n]) => `<tr><td>${n}</td><td class="n">${fmt(sc[k])}</td></tr>`).join("")}
-        <tr class="total"><td>Totale conti${r.saldi_al ? ` <span class="muted">al ${dIt(r.saldi_al)}</span>` : ""}</td><td class="n">${fmt(sommaConti)}</td></tr>
+        <tr class="total"><td>Totale saldi${r.saldi_al ? ` <span class="muted">al ${dIt(r.saldi_al)}</span>` : ""}</td><td class="n">${fmt(sommaConti)}</td></tr>
         <tr><td>Saldo da prima nota</td><td class="n">${fmt(cassa)}</td></tr>`;
   const avviso = quadra ? "" : `<p class="muted">La prima nota e i saldi dei conti non coincidono: manca un movimento oppure i saldi sono da aggiornare.</p>`;
   if (stretto.matches) return cruscottoTel({ E, U, diff, cassa, quadra, delta, righeConti, avviso, prossimo, ultimi, mesi: r.per_mese || [] });
@@ -1492,7 +1492,8 @@ function openConti() {
   const sc = S.riep?.saldi_conti || {};
   $("c-ini").value = S.riep?.saldo_iniziale_manuale ?? "";
   Object.keys(CONTI).forEach(k => $("c-" + k).value = sc[k] ?? "");
-  $("c-al").value = S.riep?.saldi_al || today(); $("conti-err").textContent = "";
+  // anno in corso: i saldi si riscrivono com'è oggi il conto, quindi si propone oggi e non la data dell'ultima volta
+  $("c-al").value = (Number(ANNO) !== Number(today().slice(0, 4)) && S.riep?.saldi_al) || today(); $("conti-err").textContent = "";
   apri("dlg-conti");
 }
 alSalva("form-conti", async () => {
@@ -1845,7 +1846,7 @@ function buildWorkbook(ExcelJS, d, focus) {
   const q0 = r;
   Object.entries(d.conti).forEach(([k, n]) => { wsC.mergeCells(`A${r}:C${r}`); wsC.getCell(`A${r}`).value = n; wsC.getCell(`A${r}`).font = F(); money(wsC.getCell(`D${r}`), Number(d.saldiConti[k]) || 0, C.ink); for (let c = 1; c <= 4; c++) wsC.getCell(r, c).border = bottom(); r++; });
   const qTot = r;
-  const qrows = [["Totale conti", { formula: `SUM(D${q0}:D${r - 1})` }, true], ["Saldo da prima nota", { formula: `D${k0}` }, false], ["Differenza", { formula: `D${qTot}-D${qTot + 1}` }, true]];
+  const qrows = [["Totale saldi", { formula: `SUM(D${q0}:D${r - 1})` }, true], ["Saldo da prima nota", { formula: `D${k0}` }, false], ["Differenza", { formula: `D${qTot}-D${qTot + 1}` }, true]];
   qrows.forEach(([l, v, b], i) => { wsC.mergeCells(`A${r}:C${r}`); wsC.getCell(`A${r}`).value = l; wsC.getCell(`A${r}`).font = F({ bold: b }); money(wsC.getCell(`D${r}`), v, C.ink, b); for (let c = 1; c <= 4; c++) { wsC.getCell(r, c).border = bottom(); if (i !== 1) wsC.getCell(r, c).fill = fill(C.band); } r++; });
   wsC.addConditionalFormatting({ ref: `D${r - 1}`, rules: [{ type: "cellIs", operator: "notBetween", formulae: ["-0.004", "0.004"], style: { font: { color: { argb: C.red }, bold: true } } }] });
   r++; section(wsC, r, "Entrate e uscite per mese"); r++;
