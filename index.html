@@ -168,7 +168,7 @@ input[type="date"] { -webkit-appearance: none; appearance: none; display: block;
   #a-dati .actions { margin-bottom: 10px; }
   .prev-row { grid-template-columns: 60px minmax(0, 1fr) 80px 36px; }
   .prev-row > * { min-width: 0; }
-  .prev-row select { padding: 0 2px 0 8px; } /* in Safari la freccia toglie spazio al codice */
+  dialog .prev-row select { padding: 0 16px 0 8px; background-position: right 4px center; }
   .p-anni td, .p-anni th { vertical-align: middle; }
   .p-anni button.link { min-height: 40px; }
   /* finestra del movimento: prima i dati che servono sempre, gli altri (.raro) sotto "Altri dati" */
@@ -194,16 +194,21 @@ input[type="date"] { -webkit-appearance: none; appearance: none; display: block;
   .altri button { min-height: 44px; text-align: left; }
   .altri p { margin: 2px; font-size: 14px; }
   /* elenchi: sopra titolo e valore, sotto i dettagli in grigio; si tocca tutta la riga */
-  .lista { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+  .lista { display: grid; grid-template-columns: minmax(0, 1fr); grid-auto-rows: 1fr; list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); } /* righe tutte alte uguali */
   .lista > li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1px 12px; align-items: center; align-content: center; min-height: 48px; padding: 8px 0; border-bottom: 1px solid var(--line); }
   .lista > li:last-child { border-bottom: 0; }
   .lista > li[data-row] { cursor: pointer; }
   .lista > li[data-row]:active { background: var(--accent-soft); }
-  .lista .t { font-size: 16px; line-height: 1.35; overflow-wrap: anywhere; }
+  .lista .t { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 16px; line-height: 1.35; }
+  .lista .tt, .lista .s > span:not(.chip), .lista .check > span, .lista .check small { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } /* testo lungo: una riga sola, tagliata */
+  .lista .t > .chip, .lista .s > :not(span), .lista .s > .chip { flex: none; }
   .lista button.t { padding: 0; border: 0; background: none; font-weight: 400; text-align: left; }
   .lista .v { font-size: 16px; font-weight: 600; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
   .lista .s, .lista .vs { font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; }
-  .lista .s { display: flex; flex-wrap: wrap; gap: 2px 6px; align-items: center; min-width: 0; overflow-wrap: anywhere; }
+  .lista .s { display: flex; gap: 6px; align-items: center; min-width: 0; min-height: 24px; white-space: nowrap; }
+  .lista .s > .cede { flex-shrink: 50; } /* si accorcia per primo */
+  .lista .s > .data { flex: none; }
+  .lista .s > .chip.wa:has(+ .chip) { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .lista .vs { text-align: right; white-space: nowrap; }
   .lista .largo { grid-column: 1 / -1; }
   .lista .fatto .t { color: var(--muted); }
@@ -242,6 +247,7 @@ input[type="date"] { -webkit-appearance: none; appearance: none; display: block;
   .tre span:last-child { font-weight: 600; font-variant-numeric: tabular-nums; }
   .capo { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
   .capo h3 { font-size: 18px; }
+  .partita-p h3 { font-size: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .largo-tutto { width: 100%; min-height: 48px; border-color: transparent; background: var(--accent-soft); color: var(--accent); font-weight: 600; }
   tr.fill { display: none; }
 }
@@ -258,11 +264,22 @@ input[type="date"] { -webkit-appearance: none; appearance: none; display: block;
   .menu-tel a:active { background: var(--accent-soft); }
   .menu-tel svg { width: 54px; height: 54px; padding: 11px; border-radius: 14px; background: var(--accent-soft); fill: none; stroke: var(--accent); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 }
+@media (max-width: 700px), (max-width: 1000px) and (max-height: 500px) and (pointer: coarse) {
+  /* nelle tabelle i testi lunghi stanno su una riga sola, tagliati: righe tutte alte uguali */
+  td.una { width: var(--l, 45%); max-width: 0; }
+  td.una > div { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+  td.una .tt { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  td.una br, td.scad br { display: none; } td.una .tt.muted { flex-shrink: 50; } td.scad { white-space: nowrap; } td.scad > span { margin-left: 6px; } td.una > div > :not(.tt) { flex: none; }
+  /* campi tutti alti uguali: su iPhone i menu a tendina di sistema ignorano l'altezza, quindi si disegnano qui con la loro freccia */
+  dialog select, .filters select { -webkit-appearance: none; appearance: none; padding-right: 28px; text-overflow: ellipsis; background: var(--bg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 18' fill='none' stroke='%23271a1d' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 6.5l4-4 4 4M2 11.5l4 4 4-4'/%3E%3C/svg%3E") no-repeat right 9px center / 10px 15px; }
+  dialog .form-grid input:not([type="checkbox"]):not([type="file"]), dialog select, .combo input, .prev-row input, .filters input, .filters select { height: 44px; }
+  input[type="date"]::-webkit-date-and-time-value { text-align: left; }
+}
 @media (min-width: 701px) { .menu-tel { grid-template-columns: repeat(5, 1fr); } .menu-tel a { min-height: clamp(92px, 27vh, 124px); } }
 .scroll.tall { max-height: calc(100vh - 150px); overflow: auto; }
 .scroll.tall thead th { position: sticky; top: 0; background: var(--surface); z-index: 1; box-shadow: inset 0 -1px 0 var(--line); }
 @media (max-width: 700px) { .scroll.tall { max-height: none; overflow: visible; } } /* su telefono scorre la pagina, non il riquadro */
-@media (min-width: 701px) and (max-width: 1000px) and (max-height: 500px) and (pointer: coarse) { .scroll.tall { max-height: none; } .scroll.tall thead th { position: static; } .scroll table { font-size: 14px; } .scroll th, .scroll td { padding-left: 5px; padding-right: 5px; } input, select, textarea, .stato-sel { font-size: 16px; } .filters select { max-width: 230px; } #imp-list .imp-rows { max-height: none; } } /* anche in orizzontale */
+@media (min-width: 701px) and (max-width: 1000px) and (max-height: 500px) and (pointer: coarse) { .scroll.tall { max-height: none; } .scroll.tall thead th { position: static; } .scroll.tall td { height: 40px; vertical-align: middle; } .scroll table { font-size: 14px; } .scroll th, .scroll td { padding-left: 5px; padding-right: 5px; } input, select, textarea, .stato-sel { font-size: 16px; } .filters select { max-width: 230px; } .tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; } .tile { padding: 12px; align-content: start; } .tile .label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .tile .value { font-size: clamp(18px, 2.4vw, 23px); white-space: nowrap; } .tile .muted { font-size: 13px; } #imp-list .imp-rows { max-height: none; } } /* anche in orizzontale */
 @media (min-width: 431px) and (max-width: 700px) { .in-sezione ~ .wrap .scroll.tall thead th { top: calc(52px + env(safe-area-inset-top)); } } /* sotto la barra "‹ Menu" */
 @media (max-width: 430px) { .scroll.tall { overflow-x: auto; } } /* telefoni stretti: se serve, solo la tabella scorre di lato */
 th button.sort { all: unset; cursor: pointer; display: inline-flex; gap: 4px; align-items: center; }
@@ -315,7 +332,7 @@ pre.diff { margin: 0; white-space: pre-wrap; font-size: 12px; color: var(--muted
 .imp-row{display:grid!important;grid-template-columns:auto 1fr;gap:10px;padding:8px 2px;font-size:14px;cursor:pointer;align-items:start}
 .imp-row input{margin-top:3px}
 .chip.tip{cursor:help}
-@media (hover:none){.chip.tip{cursor:pointer}} /* iPhone: il tocco arriva solo dove il cursore è "pointer" */
+@media (hover:none){.chip.tip,.lista>li,td.una{cursor:pointer}} /* iPhone: il tocco arriva solo dove il cursore è "pointer" */
 .tip-box{position:absolute;z-index:1000;max-width:min(320px,calc(100vw - 16px));background:var(--ink);color:#fff;font-size:13px;line-height:1.35;padding:6px 10px;border-radius:8px;box-shadow:0 4px 14px rgba(0,0,0,.2);pointer-events:none}
 .pv-cod{max-width:110px}
 .rimb-pers{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 12px}
@@ -677,6 +694,7 @@ const fmt = v => eur.format(Math.round((Number(v) || 0) * 100) / 100);
 const r2 = v => Math.round(v * 100) / 100;
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const dIt = iso => iso ? String(iso).slice(0, 10).split("-").reverse().join("/") : "";
+const dataCorta = iso => dIt(iso).slice(0, Number(iso.slice(0, 4)) === ANNO ? 5 : 10); // senza l'anno se è quello scelto
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; }; // data locale, non UTC
 const $ = id => document.getElementById(id);
 const app = $("app");
@@ -917,10 +935,10 @@ function bindOrdina() {
   const o = $("ordina"); if (!o) return;
   o.addEventListener("change", () => { const [k, d] = o.value.split(":"); SORT[vista] = { k, d: Number(d) }; render(true); $("ordina").focus(); });
 }
-// Riga di un elenco: sopra titolo e valore, sotto i dettagli e una nota a destra. "apre" = "tipo:id" di ciò che si apre toccandola (vedi APRE).
-function riga({ apre = "", titolo, valore = "", sotto = "", nota = "", cl = "" }) {
+// Riga di un elenco (altezza uguale per tutte, i testi lunghi si tagliano): sopra titolo, etichette (chip) e valore, sotto i dettagli e una nota a destra. "apre" = "tipo:id" di ciò che si apre toccandola (vedi APRE).
+function riga({ apre = "", titolo, chip = "", valore = "", sotto = "", nota = "", cl = "" }) {
   const tag = apre ? "button" : "span";
-  return `<li${apre ? ` data-row="${esc(apre)}"` : ""}${cl ? ` class="${cl}"` : ""}><${tag}${apre ? ` type="button"` : ""} class="t${valore ? "" : " largo"}">${titolo}</${tag}>${valore ? `<span class="v">${valore}</span>` : ""}${sotto || nota ? `<span class="s${nota ? "" : " largo"}">${sotto}</span>` : ""}${nota ? `<span class="vs">${nota}</span>` : ""}</li>`;
+  return `<li${apre ? ` data-row="${esc(apre)}"` : ""}${cl ? ` class="${cl}"` : ""}><${tag}${apre ? ` type="button"` : ""} class="t${valore ? "" : " largo"}"><span class="tt">${titolo}</span>${chip}</${tag}>${valore ? `<span class="v">${valore}</span>` : ""}${sotto || nota ? `<span class="s${nota ? "" : " largo"}">${sotto}</span>` : ""}${nota ? `<span class="vs">${nota}</span>` : ""}</li>`;
 }
 const APRE = {
   mov: id => openMov(S.mov.find(m => m.id === id)), rimb: id => openRimb(S.rimb.find(r => r.id === id)), persona: id => openPersona(id),
@@ -1058,7 +1076,7 @@ function vCruscotto() {
   </div>
   <div class="grid2">
     ${ultimi.length ? `<section class="panel"><div class="panel-head"><h2>Ultimi movimenti</h2><a href="#movimenti">Tutta la prima nota</a></div>
-      <div class="scroll"><table>${ultimi.map(m => `<tr><td class="muted">${dIt(m.data)}</td><td>${esc(m.descrizione)}</td><td class="n ${m.tipo === "E" ? "pos" : "neg"}">${m.tipo === "E" ? "" : "−"}${fmt(m.importo)}</td></tr>`).join("")}</table></div></section>` : ""}
+      <div class="scroll"><table>${ultimi.map(m => `<tr><td class="muted">${dIt(m.data)}</td><td class="una" style="--l:100%"><div><span class="tt">${esc(m.descrizione)}</span></div></td><td class="n ${m.tipo === "E" ? "pos" : "neg"}">${m.tipo === "E" ? "" : "−"}${fmt(m.importo)}</td></tr>`).join("")}</table></div></section>` : ""}
     ${prossimo ? eventSummary(prossimo) : ""}
     ${scadenzePanel()}
   </div>`;
@@ -1073,7 +1091,7 @@ function cruscottoTel({ E, U, diff, cassa, quadra, delta, righeConti, avviso, pr
     ${apriRiga("conti", `<span>${quadra ? "I conti quadrano" : "I conti non quadrano"}</span>${quadra ? `<span class="chip ok">Quadra</span>` : `<span class="chip ko">${fmt(delta)}</span>`}`,
       `<table>${righeConti}</table>${avviso}${w ? `<button id="btn-conti" class="largo-tutto">Aggiorna saldi</button>` : ""}`)}
   </section>
-  ${scad.length ? `<section class="panel"><div class="panel-head"><h2>Scadenze</h2><a href="#adempimenti">Vedi tutte</a></div><ul class="lista">${scad.map(a => riga({ apre: "adem:" + a.id, titolo: esc(a.titolo), sotto: `<span>${scadChip(a, " ")}</span>`, nota: a.anno })).join("")}</ul></section>` : ""}
+  ${scad.length ? `<section class="panel"><div class="panel-head"><h2>Scadenze</h2><a href="#adempimenti">Vedi tutte</a></div><ul class="lista">${scad.map(a => riga({ apre: "adem:" + a.id, titolo: esc(a.titolo), sotto: scadRiga(a), nota: a.anno })).join("")}</ul></section>` : ""}
   ${ultimi.length ? `<section class="panel"><div class="panel-head"><h2>Ultimi movimenti</h2><a href="#movimenti">Vedi tutti</a></div><ul class="lista">${ultimi.map(m => riga({ apre: w ? "mov:" + m.id : "", titolo: esc(m.descrizione), valore: conSegno(m), sotto: dIt(m.data) })).join("")}</ul></section>` : ""}
   ${prossimo ? `<section class="panel"><div class="panel-head"><h2>${esc(prossimo.nome)}</h2><a href="#eventi">Vedi</a></div>${avanza("Speso", st.U, st.prevTot, true)}${avanza("Incassato", st.E, st.prevEnt)}</section>` : ""}
   <section class="panel"><h2>Entrate e uscite per mese</h2>${chartMesi(mesi)}</section>`;
@@ -1145,12 +1163,12 @@ function vMovimenti() {
   const rigaSI = tel ? riga({ titolo: "Saldo iniziale", valore: fmt(saldoIniziale()), sotto: "01/01" })
     : `<tr><td class="muted">01/01/${ANNO}</td><td>Saldo iniziale</td><td></td><td></td><td class="n">${fmt(saldoIniziale())}</td><td></td><td class="n">${fmt(saldoIniziale())}</td>${w ? "<td></td>" : ""}</tr>`;
   const rigaMov = m => tel ? riga({ apre: w ? "mov:" + m.id : "", titolo: esc(m.descrizione), valore: conSegno(m), nota: crono ? `saldo ${fmt(prog.get(m.id))}` : "",
-      sotto: `<span>${[dIt(m.data).slice(0, Number(m.data.slice(0, 4)) === ANNO ? 5 : 10), CONTI[m.conto]].filter(Boolean).join(" · ")}</span>${chipCod(m.causale)}${comune(m)}${clip(m)}` })
+      sotto: `<span class="data">${dataCorta(m.data)}</span>${CONTI[m.conto] ? `<span class="cede">· ${CONTI[m.conto]}</span>` : ""}${chipCod(m.causale)}${comune(m)}${clip(m)}` })
     : `<tr>
         <td class="muted">${dIt(m.data)}</td>
-        <td>${esc(m.descrizione)}${m.conto ? ` <span class="muted">· ${CONTI[m.conto] || ""}</span>` : ""}${comune(m)}${clip(m)}</td>
+        <td class="una"><div><span class="tt">${esc(m.descrizione)}${m.conto ? ` <span class="muted">· ${CONTI[m.conto] || ""}</span>` : ""}</span>${comune(m)}${clip(m)}</div></td>
         <td>${chipCod(m.causale)}</td>
-        <td>${esc(eventoById(m.evento)?.nome)}</td>
+        <td class="una" style="--l:20%"><div><span class="tt">${esc(eventoById(m.evento)?.nome)}</span></div></td>
         <td class="n pos">${m.tipo === "E" ? fmt(m.importo) : ""}</td><td class="n neg">${m.tipo === "U" ? fmt(m.importo) : ""}</td>
         ${crono ? `<td class="n">${fmt(prog.get(m.id))}</td>` : ""}
         ${w ? `<td><button class="link" data-edit="${esc(m.id)}">Modifica</button></td>` : ""}</tr>`;
@@ -1194,7 +1212,7 @@ function prevTable(titolo, voci, prev, eff, res, fuori, entrate) {
     ${fuori ? riga({ titolo: `<span class="muted">${altre}</span>`, valore: fmt(fuori) }) : ""}${res ? riga({ titolo: `<strong>${lbl[1]}</strong>`, valore: fmt(res) }) : ""}</ul>`;
   return `<h4 class="prev-tit">${titolo}</h4><div class="scroll"><table class="prev"><colgroup><col style="width:64px"><col><col style="width:120px"><col style="width:120px"><col style="width:130px"><col style="width:120px"></colgroup>
     <thead><tr><th>Cod.</th><th>Voce</th><th class="n">Previsto</th><th class="n">${lbl[0]}</th><th class="n">${lbl[1]}</th><th>Stato</th></tr></thead>
-    <tbody>${voci.map(v => `<tr><td><span class="chip ${entrate ? "" : "b"}">${esc(v.cod || "")}</span></td><td>${esc(v.voce)}</td><td class="n">${fmt(v.importo)}</td><td class="n">${fmt(v.pagato)}</td><td class="n">${fmt(v.residuo)}</td><td>${oltre(v) ? `<span class="chip ${entrate ? "ok" : "ko"}">${lbl[4]}</span>` : chiusa(v) ? `<span class="chip ok">${lbl[2]}</span>` : v.pagato > 0 ? `<span class="chip wa">In corso</span>` : `<span class="muted">${lbl[3]}</span>`}</td></tr>`).join("")}
+    <tbody>${voci.map(v => `<tr><td><span class="chip ${entrate ? "" : "b"}">${esc(v.cod || "")}</span></td><td class="una"><div><span class="tt">${esc(v.voce)}</span></div></td><td class="n">${fmt(v.importo)}</td><td class="n">${fmt(v.pagato)}</td><td class="n">${fmt(v.residuo)}</td><td>${oltre(v) ? `<span class="chip ${entrate ? "ok" : "ko"}">${lbl[4]}</span>` : chiusa(v) ? `<span class="chip ok">${lbl[2]}</span>` : v.pagato > 0 ? `<span class="chip wa">In corso</span>` : `<span class="muted">${lbl[3]}</span>`}</td></tr>`).join("")}
     ${fuori ? `<tr><td></td><td class="muted">${altre}</td><td></td><td class="n">${fmt(fuori)}</td><td></td><td></td></tr>` : ""}
     <tr class="total"><td></td><td>Totale</td><td class="n">${fmt(prev)}</td><td class="n">${fmt(eff)}</td><td class="n">${fmt(res)}</td><td></td></tr></tbody></table></div>`;
 }
@@ -1219,7 +1237,7 @@ function vEventi() {
     const stampa = `<button data-stampa="evento:${esc(ev.id)}">Stampa (Excel)</button>`, modifica = w ? `<button data-editev="${esc(ev.id)}">Modifica</button>` : "";
     const collegati = !ms.length ? `<p class="muted">${st.n ? `${st.n} movimenti collegati` : "Nessun movimento collegato"}.</p>`
       : tel ? apriRiga("mov-" + ev.id, `<span>${ms.length === 1 ? "1 movimento collegato" : `${ms.length} movimenti collegati`}</span>`, `<ul class="lista">${ms.map(m => riga({ titolo: esc(m.descrizione), valore: conSegno(m), sotto: `<span>${dIt(m.data)}${altroEserc(m)}</span>${chipCod(m.causale)}` })).join("")}</ul>`)
-      : `<details><summary>${ms.length} movimenti collegati</summary><div class="scroll"><table>${ms.map(m => `<tr><td class="muted">${dIt(m.data)}</td><td>${esc(m.descrizione)}<span class="muted">${altroEserc(m)}</span></td><td>${m.causale ? chipCod(m.causale) : ""}</td><td class="n ${m.tipo === "E" ? "pos" : "neg"}">${m.tipo === "E" ? "" : "−"}${fmt(m.importo)}</td></tr>`).join("")}</table></div></details>`;
+      : `<details><summary>${ms.length} movimenti collegati</summary><div class="scroll"><table>${ms.map(m => `<tr><td class="muted">${dIt(m.data)}</td><td class="una" style="--l:100%"><div><span class="tt">${esc(m.descrizione)}<span class="muted">${altroEserc(m)}</span></span></div></td><td>${m.causale ? chipCod(m.causale) : ""}</td><td class="n ${m.tipo === "E" ? "pos" : "neg"}">${m.tipo === "E" ? "" : "−"}${fmt(m.importo)}</td></tr>`).join("")}</table></div></details>`;
     const corpo = `${ev.note ? `<p class="muted">${esc(ev.note)}</p>` : ""}
       ${(() => { if (!R("prima_nota")) return ""; const xs = (S.rimb || []).filter(r => r.evento === ev.id && r.stato === "aperta"); if (!xs.length) return ""; const t = v => r2(xs.filter(r => r.verso === v).reduce((a, r) => a + Number(r.importo), 0)); const dr = t("da_restituire"), di = t("da_incassare"); return `<p class="ev-adem">${dr ? `<span class="chip wa">Da restituire ${fmt(dr)}</span>` : ""}${di ? ` <span class="chip ok">Da incassare ${fmt(di)}</span>` : ""} <a href="#partite">Partite aperte</a></p>`; })()}
       ${(() => { if (!R("adempimenti")) return ""; const xs = S.adem.filter(a => a.evento === ev.id); if (!xs.length) return ""; const ok = xs.filter(a => ST_CHIUSI.has(a.stato)).length; return `<p class="ev-adem"><span class="chip ${ok === xs.length ? "ok" : "wa"}">Adempimenti ${ok}/${xs.length}</span> <a href="#adempimenti">Vedi gli adempimenti</a></p>`; })()}
@@ -1276,7 +1294,7 @@ function vSoci() {
     <div class="filters">${cerca("s-q", sociQ, "nome o comune")}</div>
     <div class="scroll tall"><table>
       <thead><tr>${sh("soci", "numero", "N.", "n")}${sh("soci", "nome", "Socio")}${sh("soci", "comune", "Comune")}${sh("soci", "ammissione", "Ammissione", "hs")}${w ? "<th></th>" : ""}</tr></thead>
-      <tbody>${sortList("soci", S.soci.filter(s => !sociQ.trim() || `${s.cognome} ${s.nome} ${s.comune}`.toLowerCase().includes(sociQ.trim().toLowerCase())), { numero: s => s.numero, nome: s => `${s.cognome} ${s.nome}`, comune: s => s.comune, ammissione: s => s.ammissione || "" }).map(s => `<tr${w ? ` data-row="socio:${s.numero}"` : ""}><td class="n">${s.numero}</td><td>${esc(s.cognome)} ${esc(s.nome)}</td><td>${esc(s.comune)}</td><td class="muted hs">${dIt(s.ammissione)}</td>
+      <tbody>${sortList("soci", S.soci.filter(s => !sociQ.trim() || `${s.cognome} ${s.nome} ${s.comune}`.toLowerCase().includes(sociQ.trim().toLowerCase())), { numero: s => s.numero, nome: s => `${s.cognome} ${s.nome}`, comune: s => s.comune, ammissione: s => s.ammissione || "" }).map(s => `<tr${w ? ` data-row="socio:${s.numero}"` : ""}><td class="n">${s.numero}</td><td class="una"><div><span class="tt">${esc(s.cognome)} ${esc(s.nome)}</span></div></td><td class="una" style="--l:35%"><div><span class="tt">${esc(s.comune)}</span></div></td><td class="muted hs">${dIt(s.ammissione)}</td>
         ${w ? `<td><button class="link" data-socio="${s.numero}" aria-label="Modifica"><span class="hs-i">Modifica</span><span class="ss-i" aria-hidden="true">✎</span></button></td>` : ""}</tr>`).join("")}</tbody>
     </table></div>
   </section>`;
@@ -1305,7 +1323,7 @@ function vTessere() {
   if (tf.vista === "non_rinnovati") {
     const rows = sortList("nonrinn", nonRinnovati.filter(match), { persona: nomeP, email: p => p.email || "", telefono: p => p.telefono || "" });
     body = `<p class="muted">${rows.length} persone avevano la tessera ${anno - 1} e non ancora la ${anno}.</p>
-    ${tel ? `<ul class="lista">${rows.map(p => riga({ apre: "persona:" + p.id, titolo: esc(nomeP(p)) + chipSocio(p), valore: w ? `<button class="link" data-rinnova="${esc(p.id)}" aria-label="Registra tessera ${anno}">Registra</button>` : "", sotto: esc([p.email, p.telefono].filter(Boolean).join(" · ")) })).join("")}</ul>`
+    ${tel ? `<ul class="lista">${rows.map(p => riga({ apre: "persona:" + p.id, titolo: esc(nomeP(p)), chip: chipSocio(p), valore: w ? `<button class="link" data-rinnova="${esc(p.id)}" aria-label="Registra tessera ${anno}">Registra</button>` : "", sotto: `<span>${esc([p.email, p.telefono].filter(Boolean).join(" · "))}</span>` })).join("")}</ul>`
     : `<div class="scroll tall"><table><thead><tr>${sh("nonrinn", "persona", "Persona")}${sh("nonrinn", "email", "Email")}${sh("nonrinn", "telefono", "Telefono")}${w ? "<th></th>" : ""}</tr></thead><tbody>
     ${rows.map(p => `<tr><td><button class="link nome" data-persona="${esc(p.id)}">${esc(nomeP(p))}</button>${chipSocio(p)}</td><td>${esc(p.email || "")}</td><td>${esc(p.telefono || "")}</td>${w ? `<td><button class="link" data-rinnova="${esc(p.id)}">Registra tessera ${anno}</button></td>` : ""}</tr>`).join("")}</tbody></table></div>`}`;
   } else {
@@ -1314,10 +1332,10 @@ function vTessere() {
     const rowsS = sortList("tessere", rows, { numero: x => x.t.numero ?? 9999, persona: x => nomeP(x.p), email: x => x.p?.email || "", telefono: x => x.p?.telefono || "", stato: x => STATI[x.t.stato], importo: x => x.t.importo ?? -1, data: x => x.t.data_pagamento || "" });
     const chipNuovo = t => prevIds.has(t.tesserato_id) ? "" : ` <span class="chip b">Nuovo</span>`;
     const chipStato = t => t.stato === "pagata" ? `<span class="chip ok">Pagata</span>` : t.stato === "onoraria" ? `<span class="chip">Onoraria</span>` : `<span class="chip ko">Da pagare</span>`;
-    body = rows.length ? tel ? `<ul class="lista">${rowsS.map(({ t, p }) => riga({ apre: "persona:" + t.tesserato_id, titolo: `<span class="num-t">${t.numero ?? ""}</span>${esc(nomeP(p))}${chipSocio(p)}${chipNuovo(t)}`, sotto: esc(t.note || ""),
+    body = rows.length ? tel ? `<ul class="lista">${rowsS.map(({ t, p }) => riga({ apre: "persona:" + t.tesserato_id, titolo: `<span class="num-t">${t.numero ?? ""}</span>${esc(nomeP(p))}`, chip: chipSocio(p) + chipNuovo(t), sotto: t.note ? `<span>${esc(t.note)}</span>` : "",
         valore: t.stato === "da_pagare" && w ? `<button class="chip ko" data-tessera="${esc(t.id)}">Da pagare</button>` : t.stato === "pagata" && t.importo != null ? fmt(t.importo) : chipStato(t) })).join("")}</ul>`
       : `<div class="scroll tall"><table><thead><tr>${sh("tessere", "numero", "N.", "n")}${sh("tessere", "persona", "Persona")}${sh("tessere", "email", "Email")}${sh("tessere", "telefono", "Telefono")}${sh("tessere", "stato", "Stato")}${sh("tessere", "importo", "Importo", "n")}${sh("tessere", "data", "Pagata il")}${w ? "<th></th>" : ""}</tr></thead><tbody>
-    ${rowsS.map(({ t, p }) => `<tr><td class="n">${t.numero ?? ""}</td><td><button class="link nome" data-persona="${esc(t.tesserato_id)}">${esc(nomeP(p))}</button>${chipSocio(p)}${chipNuovo(t)}${t.note ? `<br><span class="muted">${esc(t.note)}</span>` : ""}</td>
+    ${rowsS.map(({ t, p }) => `<tr><td class="n">${t.numero ?? ""}</td><td class="una"><div><button class="link nome" data-persona="${esc(t.tesserato_id)}">${esc(nomeP(p))}</button>${chipSocio(p)}${chipNuovo(t)}${t.note ? `<br><span class="muted tt">${esc(t.note)}</span>` : ""}</div></td>
       <td>${esc(p?.email || "")}</td><td>${esc(p?.telefono || "")}</td>
       <td>${chipStato(t)}</td>
       <td class="n">${t.importo != null ? fmt(t.importo) : ""}</td><td class="muted">${dIt(t.data_pagamento)}</td>
@@ -1342,7 +1360,7 @@ function vTessere() {
     <p class="muted">Clicca un nome per aprire la scheda della persona con tutte le sue tessere.</p>`}
     ${body}
     ${altre.length ? `<h3>Altre persone trovate, senza tessera ${anno}</h3>
-    ${tel ? `<ul class="lista">${altre.map(p => riga({ apre: "persona:" + p.id, titolo: esc(nomeP(p)) + chipSocio(p), sotto: ultima(p) })).join("")}</ul>`
+    ${tel ? `<ul class="lista">${altre.map(p => riga({ apre: "persona:" + p.id, titolo: esc(nomeP(p)), chip: chipSocio(p), sotto: ultima(p) })).join("")}</ul>`
     : `<div class="scroll"><table><tbody>${altre.map(p => `<tr><td><button class="link nome" data-persona="${esc(p.id)}">${esc(nomeP(p))}</button>${chipSocio(p)}</td><td class="muted">${ultima(p)}</td><td>${esc(p.email || "")}</td></tr>`).join("")}</tbody></table></div>`}` : ""}
   </section>`;
 }
@@ -1360,7 +1378,7 @@ function vUtenti() {
   const quali = (u, l, nome) => { const xs = Object.keys(MODULI).filter(m => lv(u, m) === l).map(m => MODULI[m]); return xs.length ? `<br>${nome}: ${xs.join(", ")}` : ""; };
   return `<section class="panel">
     ${testa("Utenti e permessi", nuovo("btn-newutente", "Nuovo utente"), "", "Chi è in elenco entra con la propria email e un codice ricevuto per posta. I permessi sono applicati dal database, non solo dalla pagina.")}
-    ${stretto.matches ? `<ul class="lista">${list.map(u => riga({ apre: "utente:" + u.email, titolo: `<strong>${esc(u.nome || u.email)}</strong>${chipAdm(u)}`,
+    ${stretto.matches ? `<ul class="lista">${list.map(u => riga({ apre: "utente:" + u.email, titolo: `<strong>${esc(u.nome || u.email)}</strong>`, chip: chipAdm(u),
       sotto: `<span>${esc(u.email)}${u.is_admin ? "" : quali(u, "write", "Scrittura") + quali(u, "read", "Lettura") || "<br>Nessun accesso"}</span>` })).join("")}</ul>`
     : `<div class="scroll"><table>
       <thead><tr>${sh("utenti", "utente", "Utente")}${Object.values(MODULI).map(n => `<th>${n}</th>`).join("")}<th></th></tr></thead>
@@ -1378,7 +1396,7 @@ function vRegistro() {
   const sez = r => TB[r.tabella] || esc(r.tabella), op = r => AZ[r.azione] || esc(r.azione), quando = r => new Date(r.ts).toLocaleString("it-IT", { dateStyle: "short", timeStyle: "short" });
   return `<section class="panel"><h2>Registro modifiche</h2><p class="muted">Le ultime ${S.registro.length} operazioni, con chi le ha fatte.</p>
     ${stretto.matches ? `<ul class="lista">${S.registro.map(r => riga({ titolo: esc(desc(r)) || sez(r), sotto: `<span>${op(r)} · ${sez(r)} · ${esc(S.utenti.find(u => u.email === r.utente)?.nome || r.utente || "script iniziale")}</span>`, nota: quando(r) })).join("")}</ul>` : `<div class="scroll tall"><table><thead><tr>${sh("registro", "ts", "Quando")}${sh("registro", "chi", "Chi")}${sh("registro", "sez", "Sezione")}${sh("registro", "op", "Operazione")}<th>Elemento</th></tr></thead>
-    <tbody>${sortList("registro", S.registro, { ts: r => r.id, chi: r => r.utente || "", sez: r => TB[r.tabella] || r.tabella, op: r => AZ[r.azione] || r.azione }).map(r => `<tr><td class="muted">${quando(r)}</td><td>${esc(r.utente || "script iniziale")}</td><td>${sez(r)}</td><td>${op(r)}</td><td>${esc(desc(r))}</td></tr>`).join("")}</tbody></table></div>`}
+    <tbody>${sortList("registro", S.registro, { ts: r => r.id, chi: r => r.utente || "", sez: r => TB[r.tabella] || r.tabella, op: r => AZ[r.azione] || r.azione }).map(r => `<tr><td class="muted">${quando(r)}</td><td>${esc(r.utente || "script iniziale")}</td><td>${sez(r)}</td><td>${op(r)}</td><td class="una"><div><span class="tt">${esc(desc(r))}</span></div></td></tr>`).join("")}</tbody></table></div>`}
     ${S.registro.length >= regLimit ? `<div><button id="btn-reg-more" class="largo-tutto">Mostra altre 100</button></div>` : ""}</section>`;
 }
 
@@ -2162,13 +2180,13 @@ function vAdempimenti() {
     ${testa(`Adempimenti ${ANNO}`, w ? nuovo("btn-newadem", "Nuovo adempimento") : "", `${S.me?.is_admin ? `<button id="btn-assoc">Dati associazione</button>` : ""}${inPagina ? "" : std}`, `Domande, richieste e rendicontazioni dell'anno. I file restano sul Drive dell'associazione: qui ne tieni il link e lo stato. L'anno è quello dell'attività: la rendicontazione del ${ANNO} scade a inizio ${ANNO + 1}.`)}
     ${tel ? `${tutti.length ? schede("adempimenti", af.vista, [["tutti", tutti.length, "Tutti"], ["aperti", aperti, "Da completare"]]) : ""}
     ${list.length ? `<ul class="lista">${[...list].sort((a, b) => fatto(a) - fatto(b)).map(a => riga({ apre: "adem:" + a.id, cl: fatto(a) ? "fatto" : "", titolo: fatto(a) ? esc(a.titolo) : `<strong>${esc(a.titolo)}</strong>`,
-      sotto: `<span>${scadChip(a, " ")}</span>${a.link ? `<a href="${esc(a.link)}" target="_blank" rel="noopener">Apri il file</a>` : ""}`, nota: statoCell(a, w) })).join("")}</ul>` : vuoto}${inPagina ? std : ""}`
+      sotto: `${scadRiga(a)}${a.link ? `<a href="${esc(a.link)}" target="_blank" rel="noopener" aria-label="Apri il file">File</a>` : ""}`, nota: statoCell(a, w) })).join("")}</ul>` : vuoto}${inPagina ? std : ""}`
     : `<div class="kv"><div><span>Adempimenti</span><span>${tutti.length}</span></div><div><span>Aperti</span><span>${aperti}</span></div><div><span>Scaduti</span><span class="${scaduti ? "neg" : ""}">${scaduti}</span></div><div><span>Completati</span><span>${tutti.length - aperti}</span></div></div>
     <div class="filters"><label for="af-vista">Mostra<select id="af-vista"><option value="tutti" ${af.vista === "tutti" ? "selected" : ""}>Tutti</option><option value="aperti" ${af.vista === "aperti" ? "selected" : ""}>Solo da completare</option></select></label></div>
     ${list.length ? `<div class="scroll tall"><table><thead><tr>${sh("adem", "titolo", "Adempimento")}${sh("adem", "evento", "Evento")}${sh("adem", "scadenza", "Scadenza")}${sh("adem", "stato", "Stato")}<th>File</th><th></th></tr></thead><tbody>
     ${list.map(a => { const mod = TIPI_ADEM[a.tipo]?.modelli.length; return `<tr>
-      <td><strong>${esc(a.titolo)}</strong>${a.note ? `<br><span class="muted">${esc(a.note)}</span>` : ""}</td>
-      <td>${esc(eventoById(a.evento)?.nome)}</td><td>${scadChip(a)}</td><td>${statoCell(a, w)}</td>
+      <td class="una"><div><strong class="tt">${esc(a.titolo)}</strong>${a.note ? `<br><span class="muted tt">${esc(a.note)}</span>` : ""}</div></td>
+      <td class="una" style="--l:20%"><div><span class="tt">${esc(eventoById(a.evento)?.nome)}</span></div></td><td class="scad">${scadChip(a)}</td><td>${statoCell(a, w)}</td>
       <td>${a.link ? `<a href="${esc(a.link)}" target="_blank" rel="noopener">Apri</a>` : ""}</td>
       <td class="azione"><button class="link" data-adem="${esc(a.id)}">${w && mod ? "Prepara documenti" : w ? "Modifica" : "Dettagli"}</button></td></tr>`; }).join("")}
     </tbody></table></div>` : vuoto}`}
@@ -2184,11 +2202,12 @@ function bindAdem() {
 }
 const GG_SCAD = 60;
 const scadenzeVicine = () => R("adempimenti") ? S.adem.filter(a => !ST_CHIUSI.has(a.stato) && a.scadenza && giorniA(a.scadenza) <= GG_SCAD).sort((a, b) => a.scadenza.localeCompare(b.scadenza)).slice(0, 8) : [];
+const scadRiga = a => !a.scadenza ? "" : ST_CHIUSI.has(a.stato) ? scadChip(a) : `<span class="data">${scadChip(a, "</span>")}`; // per gli elenchi del telefono
 function scadenzePanel() {
   if (!R("adempimenti")) return "";
   const xs = scadenzeVicine();
   return `<section class="panel"><div class="panel-head"><h2>Scadenze</h2><a href="#adempimenti">Tutti gli adempimenti</a></div>
-    ${xs.length ? `<div class="scroll"><table>${xs.map(a => `<tr><td>${esc(a.titolo)}<br><span class="muted">${a.anno}${a.evento ? " · " + esc(eventoById(a.evento)?.nome || "") : ""}</span></td><td class="nowrap">${scadChip(a)}</td></tr>`).join("")}</table></div>` : `<p class="muted">Nessuna scadenza nei prossimi ${GG_SCAD} giorni.</p>`}</section>`;
+    ${xs.length ? `<div class="scroll"><table>${xs.map(a => `<tr><td class="una" style="--l:100%"><div><span class="tt">${esc(a.titolo)}</span><br><span class="muted tt">${a.anno}${a.evento ? " · " + esc(eventoById(a.evento)?.nome || "") : ""}</span></div></td><td class="nowrap scad">${scadChip(a)}</td></tr>`).join("")}</table></div>` : `<p class="muted">Nessuna scadenza nei prossimi ${GG_SCAD} giorni.</p>`}</section>`;
 }
 async function creaStandard() {
   const tutti = S.adem.filter(a => a.anno === ANNO), ev = festivalAnno(ANNO);
@@ -2623,9 +2642,16 @@ function tooltipCodici(root) {
   });
 }
 document.addEventListener("change", e => { if (e.target.classList?.contains("pv-cod")) e.target.title = `${e.target.value} · ${PIANO[e.target.value]}`; });
+// righe che non si aprono: toccando un testo tagliato lo si legge per intero
+function testoTagliato(t) {
+  if (t.closest("button, a, select, label, dialog")) return null;
+  const el = t.closest(".lista > li:not([data-row]), tr:not([data-row]) td.una"), xs = el ? [...el.querySelectorAll(".tt, .s > span")] : [];
+  if (!xs.some(x => x.scrollWidth > x.clientWidth + 1)) return null;
+  el.dataset.tip = xs.map(x => x.textContent.trim()).filter(Boolean).join(" · "); return el;
+}
 let tipBox = null, tipTimer = null;
 document.addEventListener("click", e => {
-  const c = e.target.closest(".chip.tip");
+  const c = e.target.closest(".chip.tip") || testoTagliato(e.target);
   if (tipBox && (!c || tipBox.dataset.per !== c.dataset.tip)) { tipBox.remove(); tipBox = null; }
   if (!c || !matchMedia("(hover: none)").matches) return;
   if (tipBox) { tipBox.remove(); tipBox = null; return; }
@@ -2653,13 +2679,13 @@ function vPartite() {
   const clip = r => { const n = S.alleg.filter(a => a.partita === r.id).length; return n ? ` <span class="muted" title="${n} allegat${n === 1 ? "o" : "i"}">📎${n > 1 ? n : ""}</span>` : ""; };
   const chipV = v => `<span class="chip ${v === "da_restituire" ? "ko" : "ok"}">${VERSO[v].nome}</span>`;
   const testata = testa("Partite aperte", w ? nuovo("btn-newrimb", "Nuova partita", "+ Nuova") : "", "", "Soldi in sospeso tra Alkimia e una persona: spese anticipate da restituire, o incassi che qualcuno deve ancora versare. Quando le chiudi diventano movimenti di prima nota.");
-  if (stretto.matches) { // un riquadro per persona, con il totale e il pulsante per chiudere
+  if (stretto.matches) { // un riquadro per persona, chiuso finché non lo si tocca: dentro le partite e il pulsante per chiuderle
     const gruppi = [...perPers].sort((a, b) => a[0].localeCompare(b[0])).flatMap(([p, x]) => Object.keys(VERSO).filter(v => x[v]).map(v => ({ p, v, tot: x[v], xs: pend.filter(r => r.persona === p && r.verso === v) })));
     return `<section class="panel">${testata}${pend.length ? tre([["Da restituire", fmt(totR), totR ? "neg" : ""], ["Da incassare", fmt(totI), totI ? "pos" : ""], ["Partite", pend.length]]) : `<p class="muted">Nessuna partita aperta.</p>`}</section>
-    ${gruppi.map(g => `<section class="panel"><div class="capo"><h3>${esc(g.p)}</h3><span class="muted">${VERSO[g.v].nome.toLowerCase()}</span></div>
-      <ul class="lista">${g.xs.map(r => riga({ apre: w ? "rimb:" + r.id : "", titolo: esc(r.descrizione), valore: `<span class="${VERSO[r.verso].segno}">${fmt(r.importo)}</span>`,
-        sotto: `<span>${dIt(r.data)}</span>${chipCod(r.causale)}${clip(r)}${r.evento ? `<span>${esc(eventoById(r.evento)?.nome)}</span>` : ""}${r.note ? `<span>${esc(r.note)}</span>` : ""}` })).join("")}</ul>
-      ${w ? `<button class="largo-tutto" data-chiudi="${g.v}:${esc(g.p)}">${VERSO[g.v].chiudi} ${fmt(g.tot)}</button>` : `<p class="riep"><span>Totale</span><strong>${fmt(g.tot)}</strong></p>`}</section>`).join("")}
+    ${gruppi.map(g => apriRiga(`pers-${g.v}:${g.p}`, `<div><h3>${esc(g.p)}</h3><small>${VERSO[g.v].nome.toLowerCase()} · ${g.xs.length === 1 ? "1 partita" : `${g.xs.length} partite`}</small></div><span class="v ${VERSO[g.v].segno}">${fmt(g.tot)}</span>`,
+      `<ul class="lista">${g.xs.map(r => riga({ apre: w ? "rimb:" + r.id : "", titolo: esc(r.descrizione), valore: `<span class="${VERSO[r.verso].segno}">${fmt(r.importo)}</span>`,
+        sotto: `<span class="data">${dataCorta(r.data)}</span>${chipCod(r.causale)}${clip(r)}${r.evento ? `<span>${esc(eventoById(r.evento)?.nome)}</span>` : ""}${r.note ? `<span class="cede">${esc(r.note)}</span>` : ""}` })).join("")}</ul>
+      ${w ? `<button class="largo-tutto" data-chiudi="${g.v}:${esc(g.p)}">${VERSO[g.v].chiudi} ${fmt(g.tot)}</button>` : ""}`, "panel partita-p")).join("")}
     ${chiuse.length ? apriRiga("chiuse", `<h3>Chiuse nel ${ANNO}</h3><span class="muted">${chiuse.length}</span>`, `<ul class="lista">${chiuse.map(r => riga({ apre: "rimb:" + r.id, titolo: esc(r.descrizione), valore: fmt(r.importo), sotto: `<span>${esc(r.persona)} · ${r.verso === "da_restituire" ? "rimborsata" : "incassata"} il ${dIt(r.data_chiusura)}</span>${clip(r)}` })).join("")}</ul>`, "panel") : ""}`;
   }
   return `<section class="panel">
@@ -2668,8 +2694,8 @@ function vPartite() {
     ${perPers.size ? `<div class="rimb-pers">${[...perPers].sort((a, b) => a[0].localeCompare(b[0])).map(([p, x]) => `<div class="rimb-p"><strong>${esc(p)}</strong>${["da_restituire", "da_incassare"].filter(v => x[v]).map(v => ` <span class="${VERSO[v].segno}" title="${VERSO[v].nome}">${v === "da_restituire" ? "gli dobbiamo" : "ci deve"} ${fmt(x[v])}</span>${w ? ` <button class="link" data-rsel-pers="${esc(p)}" data-rsel-verso="${v}">Seleziona</button>` : ""}`).join(" ·")}</div>`).join("")}</div>` : ""}
     ${pend.length ? `<div class="scroll tall"><table><thead><tr>${w ? `<th></th>` : ""}${sh("rimb", "data", "Data")}${sh("rimb", "persona", "Chi")}${sh("rimb", "descrizione", "Descrizione")}${sh("rimb", "verso", "Tipo")}<th>Codice</th>${sh("rimb", "importo", "Importo", "n")}${w ? "<th></th>" : ""}</tr></thead><tbody>
       ${pend.map(r => `<tr>${w ? `<td><input type="checkbox" data-rsel="${esc(r.id)}" ${rsel.has(r.id) ? "checked" : ""} aria-label="Seleziona ${esc(r.descrizione)}"></td>` : ""}
-        <td>${dIt(r.data)}</td><td>${esc(r.persona)}</td>
-        <td>${esc(r.descrizione)}${clip(r)}${r.evento ? `<br><span class="muted">${esc(eventoById(r.evento)?.nome || "")}</span>` : ""}${r.note ? `<br><span class="muted">${esc(r.note)}</span>` : ""}</td>
+        <td>${dIt(r.data)}</td><td class="una" style="--l:20%"><div><span class="tt">${esc(r.persona)}</span></div></td>
+        <td class="una"><div><span class="tt">${esc(r.descrizione)}</span>${clip(r)}${r.evento ? `<br><span class="muted tt">${esc(eventoById(r.evento)?.nome || "")}</span>` : ""}${r.note ? `<br><span class="muted tt">${esc(r.note)}</span>` : ""}</div></td>
         <td>${chipV(r.verso)}</td><td>${chipCod(r.causale)}</td><td class="n ${VERSO[r.verso].segno}">${fmt(r.importo)}</td>
         ${w ? `<td><button class="link" data-rimb="${esc(r.id)}">Modifica</button></td>` : ""}</tr>`).join("")}
     </tbody></table></div>
@@ -2678,7 +2704,7 @@ function vPartite() {
   </section>
   <section class="panel"><div class="panel-head"><h2>Chiuse nel ${ANNO}</h2></div>
     ${chiuse.length ? `<div class="scroll"><table><thead><tr><th>Chiusura</th><th>Chi</th><th>Descrizione</th><th>Tipo</th><th class="n">Importo</th></tr></thead><tbody>
-      ${chiuse.map(r => `<tr><td>${dIt(r.data_chiusura)}</td><td>${esc(r.persona)}</td><td>${esc(r.descrizione)} <span class="muted">(${r.verso === "da_restituire" ? "spesa" : "incasso"} del ${dIt(r.data)})</span>${clip(r)} <button class="link" data-rimb="${esc(r.id)}">Dettagli</button></td><td>${r.verso === "da_restituire" ? "Rimborsata" : "Incassata"}</td><td class="n">${fmt(r.importo)}</td></tr>`).join("")}
+      ${chiuse.map(r => `<tr><td>${dIt(r.data_chiusura)}</td><td>${esc(r.persona)}</td><td class="una"><div><span class="tt">${esc(r.descrizione)} <span class="muted">(${r.verso === "da_restituire" ? "spesa" : "incasso"} del ${dIt(r.data)})</span></span>${clip(r)} <button class="link" data-rimb="${esc(r.id)}">Dettagli</button></div></td><td>${r.verso === "da_restituire" ? "Rimborsata" : "Incassata"}</td><td class="n">${fmt(r.importo)}</td></tr>`).join("")}
     </tbody></table></div>` : `<p class="muted">Nessuna partita chiusa nel ${ANNO}.</p>`}</section>`;
 }
 function aggiornaSelRimb() {

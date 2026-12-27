@@ -66,7 +66,7 @@ Rispondi e scrivi sempre in **italiano**: interfaccia, messaggi, commit.
   (spesa anticipata da qualcuno, codici B) o `da_incassare` (incasso tenuto da qualcuno da versare, codici A);
   `stato` aperta/chiusa. Non sono in prima nota finché aperte: `chiudi_partite(ids, conto, data, esercizio)`
   crea un movimento per partita (U o E), sposta gli allegati e chiude, in una transazione. Se si elimina quel
-  movimento la partita torna aperta (trigger `mov_partita`). Nessuna funzione "rinuncia": si usa solo "Elimina" sulla riga. Nel cruscotto non si
+  movimento la partita torna aperta (trigger `mov_partita`). Nessuna funzione "rinuncia": si usa solo "Elimina" sulla riga. Su telefono dritto c'è un riquadro per persona, chiuso all'apertura. Nel cruscotto non si
   mostra nulla; nella scheda evento compaiono i totali da restituire/incassare.
 - `allegati`: file dei movimenti nel bucket Storage privato `allegati` (percorso `<id movimento>/<uuid>-<nome>`, oppure `p-<id partita>/…` per le partite aperte;
   ogni allegato ha `movimento` e/o `partita`).
@@ -89,8 +89,11 @@ Rispondi e scrivi sempre in **italiano**: interfaccia, messaggi, commit.
 - Tema chiaro sempre. Tre impaginazioni: **computer** (le modifiche pensate per il telefono non lo devono toccare),
   **telefono dritto** (`stretto.matches`: ≤ 700 px) e **telefono in orizzontale** (`telefono.matches` ma non `stretto`),
   dove ci sono le stesse tabelle del computer, che però scorrono con la pagina.
-- Su telefono dritto gli elenchi non sono tabelle ma `<ul class="lista">` di `riga({apre, titolo, valore, sotto, nota})`
+- Su telefono dritto gli elenchi non sono tabelle ma `<ul class="lista">` di `riga({apre, titolo, chip, valore, sotto, nota})`
   (testi già passati da `esc()`): si tocca la riga per aprirla, con `apre` = `tipo:id` e il tipo descritto in `APRE`.
+  In un elenco le righe sono tutte alte uguali: i testi lunghi stanno su una riga e si tagliano (`.tt`; in `sotto` ogni testo va in uno `<span>`,
+  `data` = non si accorcia, `cede` = si accorcia per primo). Nelle tabelle in orizzontale lo stesso si ottiene con `<td class="una"><div><span class="tt">`
+  (larghezza `--l`), che sul computer non ha effetto. Se la riga non si apre, toccandola si legge il testo intero (`testoTagliato`).
   Libro soci e rendiconto sono rimasti tabelle e devono stare in 440 px: colonne secondarie `hs`, "Modifica" ridotto a ✎.
   Classi `hs`/`hs-i` = nascondi su telefono dritto, `ss`/`ss-i` = mostra solo lì.
 - Testata di ogni sezione con `testa(titolo, comandoPrincipale, altriComandi, spiegazione)`: su telefono dritto gli altri comandi
@@ -100,6 +103,7 @@ Rispondi e scrivi sempre in **italiano**: interfaccia, messaggi, commit.
 - Finestre su telefono dritto: un campo per riga, quelli corti (classe `meta`) affiancati a due a due; nel movimento i dati meno usati
   (classe `raro`) stanno sotto "Altri dati" (`altriDati`). Importi con `inputmode="decimal"`,
   tranne i saldi dei conti: possono essere negativi e quel tastierino non ha il segno meno.
+  Su telefono i campi sono tutti alti 44 px; i menu a tendina hanno `appearance: none` e una freccia disegnata, perché Safari ignora l'altezza di quelli di sistema.
   Su telefono i campi devono avere testo da almeno 16 px, altrimenti iOS ingrandisce la pagina.
 - Su telefono (`telefono.matches`: ≤ 700 px, oppure touch in orizzontale alto ≤ 500 px) l'app si apre sul menu con le icone (`vMenu`, vista `menu`, indirizzo senza `#`)
   e nelle sezioni resta fisso in alto "‹ Menu"; sul computer c'è la barra delle sezioni e il menu non esiste.
