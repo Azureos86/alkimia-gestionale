@@ -227,27 +227,17 @@ input[type="date"] { -webkit-appearance: none; appearance: none; display: block;
   .schede button[aria-pressed="true"] { background: var(--surface); box-shadow: 0 1px 3px rgba(30, 10, 16, .16); }
   .schede button[aria-pressed="true"], .schede button[aria-pressed="true"] b { color: var(--accent); }
   /* righe e riquadri che si aprono: freccia a destra */
-  .apri-riga > summary, .altri-dati { display: flex; align-items: center; gap: 12px; min-height: 44px; cursor: pointer; list-style: none; }
-  .apri-riga > summary::-webkit-details-marker { display: none; }
-  .apri-riga > summary > :first-child, .altri-dati > :first-child { flex: 1; min-width: 0; }
-  .apri-riga > summary::after, .altri-dati::after { content: ""; flex: none; width: 9px; height: 9px; margin: -5px 4px 0 2px; border: solid var(--accent); border-width: 0 2px 2px 0; transform: rotate(45deg); }
-  .apri-riga[open] > summary::after, .altri-dati[aria-expanded="true"]::after { margin-top: 5px; transform: rotate(-135deg); }
-  .apri-riga > summary .v { font-weight: 600; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
-  .apri-riga > summary small { display: block; color: var(--muted); font-size: 13px; font-weight: 400; }
-  .panel.apri-riga:not([open]) { gap: 0; }
   .ev-body { margin-top: 0; }
   .ev-body .actions button { flex: 1; min-height: 44px; }
   .altri-dati { padding: 6px 0; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: none; color: var(--accent); text-align: left; }
   .cassa { display: grid; }
   .cassa strong { font-size: 32px; line-height: 1.2; font-variant-numeric: tabular-nums; }
-  .apri-riga > .largo-tutto, .apri-riga > p { margin: 10px 0 0; }
   .tre { display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; gap: 8px; }
   .tre div { display: grid; }
   .tre span:first-child { font-size: 13px; color: var(--muted); }
   .tre span:last-child { font-weight: 600; font-variant-numeric: tabular-nums; }
   .capo { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
   .capo h3 { font-size: 18px; }
-  .partita-p h3 { font-size: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .largo-tutto { width: 100%; min-height: 48px; border-color: transparent; background: var(--accent-soft); color: var(--accent); font-weight: 600; }
   tr.fill { display: none; }
 }
@@ -264,19 +254,35 @@ input[type="date"] { -webkit-appearance: none; appearance: none; display: block;
   .menu-tel a:active { background: var(--accent-soft); }
   .menu-tel svg { width: 54px; height: 54px; padding: 11px; border-radius: 14px; background: var(--accent-soft); fill: none; stroke: var(--accent); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 }
+/* nelle tabelle i testi lunghi stanno su una riga sola, tagliati: righe tutte alte uguali */
+td.una { width: var(--l, 45%); max-width: 0; }
+td.una > div { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+td.una .tt { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+td.una br, td.scad br { display: none; } td.una .tt.muted { flex-shrink: 50; } td.scad { white-space: nowrap; } td.scad > span { margin-left: 6px; } td.una > div > :not(.tt) { flex: none; }
+/* campi tutti alti uguali: su iPhone e Mac i menu a tendina di sistema ignorano l'altezza, quindi si disegnano qui con la loro freccia */
+dialog select, .filters select { -webkit-appearance: none; appearance: none; padding-right: 28px; text-overflow: ellipsis; background: var(--bg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 18' fill='none' stroke='%23271a1d' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 6.5l4-4 4 4M2 11.5l4 4 4-4'/%3E%3C/svg%3E") no-repeat right 9px center / 10px 15px; }
+dialog .form-grid input:not([type="checkbox"]):not([type="file"]), dialog select, .combo input, .prev-row input, .filters input, .filters select { height: 38px; }
+input[type="date"]::-webkit-date-and-time-value { text-align: left; }
+.prev-row > button { min-height: 38px; }
+/* righe e riquadri che si aprono: freccia a destra */
+.apri-riga > summary, .altri-dati { display: flex; align-items: center; gap: 12px; min-height: 44px; cursor: pointer; list-style: none; }
+.apri-riga > summary::-webkit-details-marker { display: none; }
+.apri-riga > summary > :first-child, .altri-dati > :first-child { flex: 1; min-width: 0; }
+.apri-riga > summary::after, .altri-dati::after { content: ""; flex: none; width: 9px; height: 9px; margin: -5px 4px 0 2px; border: solid var(--accent); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.apri-riga[open] > summary::after, .altri-dati[aria-expanded="true"]::after { margin-top: 5px; transform: rotate(-135deg); }
+.apri-riga > summary .v { font-weight: 600; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.apri-riga > summary small { display: block; color: var(--muted); font-size: 13px; font-weight: 400; }
+.panel.apri-riga:not([open]) { gap: 0; }
+.apri-riga > .largo-tutto, .apri-riga > p { margin: 10px 0 0; }
+@media (min-width: 701px) { .altri-dati { display: none; } }
+.partita-p > .actions { margin-top: 12px; }
+.partita-p h3 { font-size: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 700px), (max-width: 1000px) and (max-height: 500px) and (pointer: coarse) {
-  /* nelle tabelle i testi lunghi stanno su una riga sola, tagliati: righe tutte alte uguali */
-  td.una { width: var(--l, 45%); max-width: 0; }
-  td.una > div { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
-  td.una .tt { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-  td.una br, td.scad br { display: none; } td.una .tt.muted { flex-shrink: 50; } td.scad { white-space: nowrap; } td.scad > span { margin-left: 6px; } td.una > div > :not(.tt) { flex: none; }
-  /* campi tutti alti uguali: su iPhone i menu a tendina di sistema ignorano l'altezza, quindi si disegnano qui con la loro freccia */
-  dialog select, .filters select { -webkit-appearance: none; appearance: none; padding-right: 28px; text-overflow: ellipsis; background: var(--bg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 18' fill='none' stroke='%23271a1d' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 6.5l4-4 4 4M2 11.5l4 4 4-4'/%3E%3C/svg%3E") no-repeat right 9px center / 10px 15px; }
   dialog .form-grid input:not([type="checkbox"]):not([type="file"]), dialog select, .combo input, .prev-row input, .filters input, .filters select { height: 44px; }
-  input[type="date"]::-webkit-date-and-time-value { text-align: left; }
 }
 @media (min-width: 701px) { .menu-tel { grid-template-columns: repeat(5, 1fr); } .menu-tel a { min-height: clamp(92px, 27vh, 124px); } }
 .scroll.tall { max-height: calc(100vh - 150px); overflow: auto; }
+@media (min-width: 701px) { .scroll.tall td, .apri-riga .scroll td { height: 42px; vertical-align: middle; } }
 .scroll.tall thead th { position: sticky; top: 0; background: var(--surface); z-index: 1; box-shadow: inset 0 -1px 0 var(--line); }
 @media (max-width: 700px) { .scroll.tall { max-height: none; overflow: visible; } } /* su telefono scorre la pagina, non il riquadro */
 @media (min-width: 701px) and (max-width: 1000px) and (max-height: 500px) and (pointer: coarse) { .scroll.tall { max-height: none; } .scroll.tall thead th { position: static; } .scroll.tall td { height: 40px; vertical-align: middle; } .scroll table { font-size: 14px; } .scroll th, .scroll td { padding-left: 5px; padding-right: 5px; } input, select, textarea, .stato-sel { font-size: 16px; } .filters select { max-width: 230px; } .tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; } .tile { padding: 12px; align-content: start; } .tile .label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .tile .value { font-size: clamp(18px, 2.4vw, 23px); white-space: nowrap; } .tile .muted { font-size: 13px; } #imp-list .imp-rows { max-height: none; } } /* anche in orizzontale */
@@ -335,9 +341,7 @@ pre.diff { margin: 0; white-space: pre-wrap; font-size: 12px; color: var(--muted
 @media (hover:none){.chip.tip,.lista>li,td.una{cursor:pointer}} /* iPhone: il tocco arriva solo dove il cursore è "pointer" */
 .tip-box{position:absolute;z-index:1000;max-width:min(320px,calc(100vw - 16px));background:var(--ink);color:#fff;font-size:13px;line-height:1.35;padding:6px 10px;border-radius:8px;box-shadow:0 4px 14px rgba(0,0,0,.2);pointer-events:none}
 .pv-cod{max-width:110px}
-.rimb-pers{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 12px}
 .avviso-ok{position:fixed;z-index:1000;left:50%;transform:translateX(-50%);bottom:calc(20px + env(safe-area-inset-bottom));background:var(--ink);color:#fff;font-weight:500;padding:9px 18px;border-radius:999px;box-shadow:0 4px 14px rgba(0,0,0,.25);pointer-events:none}
-.rimb-p{border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:14px;background:var(--surface)}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 </head>
@@ -1003,7 +1007,6 @@ function disegna() {
   if (v === "movimenti") bindFilters();
   if (v === "tessere") bindTessere();
   if (v === "adempimenti") bindAdem();
-  if (v === "partite") bindRimb();
   if (v === "soci") { const q = $("s-q"); q.addEventListener("input", () => { sociQ = q.value; const pos = q.selectionStart; render(); const n = $("s-q"); n.focus(); n.setSelectionRange(pos, pos); }); }
 }
 
@@ -2649,6 +2652,9 @@ function testoTagliato(t) {
   if (!xs.some(x => x.scrollWidth > x.clientWidth + 1)) return null;
   el.dataset.tip = xs.map(x => x.textContent.trim()).filter(Boolean).join(" · "); return el;
 }
+document.addEventListener("mouseover", e => { // con il mouse basta passarci sopra
+  const x = e.target.closest?.("td.una .tt"); if (x) x.title = x.scrollWidth > x.clientWidth + 1 ? x.textContent.trim() : "";
+});
 let tipBox = null, tipTimer = null;
 document.addEventListener("click", e => {
   const c = e.target.closest(".chip.tip") || testoTagliato(e.target);
@@ -2669,59 +2675,38 @@ const rsel = new Set();
 const VERSO = { da_restituire: { nome: "Da restituire", chiudi: "Rimborsa", segno: "neg" }, da_incassare: { nome: "Da incassare", chiudi: "Incassa", segno: "pos" } };
 const aperte = () => S.rimb.filter(r => r.stato === "aperta");
 function vPartite() {
-  const w = W("prima_nota"), pend = sortList("rimb", aperte(), { data: r => r.data, persona: r => r.persona, descrizione: r => r.descrizione, importo: r => Number(r.importo), verso: r => r.verso });
-  for (const id of [...rsel]) if (!pend.some(r => r.id === id)) rsel.delete(id);
+  const w = W("prima_nota"), pend = aperte();
   const somma = xs => r2(xs.reduce((s, r) => s + Number(r.importo), 0));
   const totR = somma(pend.filter(r => r.verso === "da_restituire")), totI = somma(pend.filter(r => r.verso === "da_incassare"));
   const perPers = new Map();
   for (const r of pend) { const x = perPers.get(r.persona) || { da_restituire: 0, da_incassare: 0, n: 0 }; x[r.verso] = r2(x[r.verso] + Number(r.importo)); x.n++; perPers.set(r.persona, x); }
   const chiuse = S.rimb.filter(r => r.stato === "chiusa" && r.data_chiusura && Number(r.data_chiusura.slice(0, 4)) === ANNO).sort((a, b) => b.data_chiusura.localeCompare(a.data_chiusura));
   const clip = r => { const n = S.alleg.filter(a => a.partita === r.id).length; return n ? ` <span class="muted" title="${n} allegat${n === 1 ? "o" : "i"}">📎${n > 1 ? n : ""}</span>` : ""; };
-  const chipV = v => `<span class="chip ${v === "da_restituire" ? "ko" : "ok"}">${VERSO[v].nome}</span>`;
   const testata = testa("Partite aperte", w ? nuovo("btn-newrimb", "Nuova partita", "+ Nuova") : "", "", "Soldi in sospeso tra Alkimia e una persona: spese anticipate da restituire, o incassi che qualcuno deve ancora versare. Quando le chiudi diventano movimenti di prima nota.");
-  if (stretto.matches) { // un riquadro per persona, chiuso finché non lo si tocca: dentro le partite e il pulsante per chiuderle
-    const gruppi = [...perPers].sort((a, b) => a[0].localeCompare(b[0])).flatMap(([p, x]) => Object.keys(VERSO).filter(v => x[v]).map(v => ({ p, v, tot: x[v], xs: pend.filter(r => r.persona === p && r.verso === v) })));
-    return `<section class="panel">${testata}${pend.length ? tre([["Da restituire", fmt(totR), totR ? "neg" : ""], ["Da incassare", fmt(totI), totI ? "pos" : ""], ["Partite", pend.length]]) : `<p class="muted">Nessuna partita aperta.</p>`}</section>
-    ${gruppi.map(g => apriRiga(`pers-${g.v}:${g.p}`, `<div><h3>${esc(g.p)}</h3><small>${VERSO[g.v].nome.toLowerCase()} · ${g.xs.length === 1 ? "1 partita" : `${g.xs.length} partite`}</small></div><span class="v ${VERSO[g.v].segno}">${fmt(g.tot)}</span>`,
+  // un riquadro per persona, chiuso finché non lo si apre: dentro le partite e il pulsante per chiuderle
+  const gruppi = [...perPers].sort((a, b) => a[0].localeCompare(b[0])).flatMap(([p, x]) => Object.keys(VERSO).filter(v => x[v]).map(v => ({ p, v, tot: x[v], xs: pend.filter(r => r.persona === p && r.verso === v) })));
+  const titoloG = g => `<div><h3>${esc(g.p)}</h3><small>${VERSO[g.v].nome.toLowerCase()} · ${g.xs.length === 1 ? "1 partita" : `${g.xs.length} partite`}</small></div><span class="v ${VERSO[g.v].segno}">${fmt(g.tot)}</span>`;
+  const titoloC = `<h3>Chiuse nel ${ANNO}</h3><span class="muted">${chiuse.length}</span>`;
+  if (stretto.matches) return `<section class="panel">${testata}${pend.length ? tre([["Da restituire", fmt(totR), totR ? "neg" : ""], ["Da incassare", fmt(totI), totI ? "pos" : ""], ["Partite", pend.length]]) : `<p class="muted">Nessuna partita aperta.</p>`}</section>
+    ${gruppi.map(g => apriRiga(`pers-${g.v}:${g.p}`, titoloG(g),
       `<ul class="lista">${g.xs.map(r => riga({ apre: w ? "rimb:" + r.id : "", titolo: esc(r.descrizione), valore: `<span class="${VERSO[r.verso].segno}">${fmt(r.importo)}</span>`,
         sotto: `<span class="data">${dataCorta(r.data)}</span>${chipCod(r.causale)}${clip(r)}${r.evento ? `<span>${esc(eventoById(r.evento)?.nome)}</span>` : ""}${r.note ? `<span class="cede">${esc(r.note)}</span>` : ""}` })).join("")}</ul>
       ${w ? `<button class="largo-tutto" data-chiudi="${g.v}:${esc(g.p)}">${VERSO[g.v].chiudi} ${fmt(g.tot)}</button>` : ""}`, "panel partita-p")).join("")}
-    ${chiuse.length ? apriRiga("chiuse", `<h3>Chiuse nel ${ANNO}</h3><span class="muted">${chiuse.length}</span>`, `<ul class="lista">${chiuse.map(r => riga({ apre: "rimb:" + r.id, titolo: esc(r.descrizione), valore: fmt(r.importo), sotto: `<span>${esc(r.persona)} · ${r.verso === "da_restituire" ? "rimborsata" : "incassata"} il ${dIt(r.data_chiusura)}</span>${clip(r)}` })).join("")}</ul>`, "panel") : ""}`;
-  }
+    ${chiuse.length ? apriRiga("chiuse", titoloC, `<ul class="lista">${chiuse.map(r => riga({ apre: "rimb:" + r.id, titolo: esc(r.descrizione), valore: fmt(r.importo), sotto: `<span>${esc(r.persona)} · ${r.verso === "da_restituire" ? "rimborsata" : "incassata"} il ${dIt(r.data_chiusura)}</span>${clip(r)}` })).join("")}</ul>`, "panel") : ""}`;
+  const cella = (testo, l) => `<td class="una" style="--l:${l}%"><div><span class="tt">${testo}</span></div></td>`;
   return `<section class="panel">
     ${testata}
-    <div class="kv"><div><span>Da restituire</span><span class="${totR ? "neg" : ""}">${fmt(totR)}</span></div><div><span>Da incassare</span><span class="${totI ? "pos" : ""}">${fmt(totI)}</span></div><div><span>Partite aperte</span><span>${pend.length}</span></div></div>
-    ${perPers.size ? `<div class="rimb-pers">${[...perPers].sort((a, b) => a[0].localeCompare(b[0])).map(([p, x]) => `<div class="rimb-p"><strong>${esc(p)}</strong>${["da_restituire", "da_incassare"].filter(v => x[v]).map(v => ` <span class="${VERSO[v].segno}" title="${VERSO[v].nome}">${v === "da_restituire" ? "gli dobbiamo" : "ci deve"} ${fmt(x[v])}</span>${w ? ` <button class="link" data-rsel-pers="${esc(p)}" data-rsel-verso="${v}">Seleziona</button>` : ""}`).join(" ·")}</div>`).join("")}</div>` : ""}
-    ${pend.length ? `<div class="scroll tall"><table><thead><tr>${w ? `<th></th>` : ""}${sh("rimb", "data", "Data")}${sh("rimb", "persona", "Chi")}${sh("rimb", "descrizione", "Descrizione")}${sh("rimb", "verso", "Tipo")}<th>Codice</th>${sh("rimb", "importo", "Importo", "n")}${w ? "<th></th>" : ""}</tr></thead><tbody>
-      ${pend.map(r => `<tr>${w ? `<td><input type="checkbox" data-rsel="${esc(r.id)}" ${rsel.has(r.id) ? "checked" : ""} aria-label="Seleziona ${esc(r.descrizione)}"></td>` : ""}
-        <td>${dIt(r.data)}</td><td class="una" style="--l:20%"><div><span class="tt">${esc(r.persona)}</span></div></td>
-        <td class="una"><div><span class="tt">${esc(r.descrizione)}</span>${clip(r)}${r.evento ? `<br><span class="muted tt">${esc(eventoById(r.evento)?.nome || "")}</span>` : ""}${r.note ? `<br><span class="muted tt">${esc(r.note)}</span>` : ""}</div></td>
-        <td>${chipV(r.verso)}</td><td>${chipCod(r.causale)}</td><td class="n ${VERSO[r.verso].segno}">${fmt(r.importo)}</td>
-        ${w ? `<td><button class="link" data-rimb="${esc(r.id)}">Modifica</button></td>` : ""}</tr>`).join("")}
-    </tbody></table></div>
-    ${w ? `<div class="actions" style="justify-content:flex-start;margin-top:10px"><button class="primary" id="btn-rimborsa" disabled>Chiudi le partite selezionate</button><span class="muted" id="rsel-info">Seleziona le partite di una persona.</span></div>` : ""}`
-    : `<p class="muted">Nessuna partita aperta.</p>`}
+    ${pend.length ? `<div class="kv"><div><span>Da restituire</span><span class="${totR ? "neg" : ""}">${fmt(totR)}</span></div><div><span>Da incassare</span><span class="${totI ? "pos" : ""}">${fmt(totI)}</span></div><div><span>Partite aperte</span><span>${pend.length}</span></div></div>` : `<p class="muted">Nessuna partita aperta.</p>`}
   </section>
-  <section class="panel"><div class="panel-head"><h2>Chiuse nel ${ANNO}</h2></div>
-    ${chiuse.length ? `<div class="scroll"><table><thead><tr><th>Chiusura</th><th>Chi</th><th>Descrizione</th><th>Tipo</th><th class="n">Importo</th></tr></thead><tbody>
-      ${chiuse.map(r => `<tr><td>${dIt(r.data_chiusura)}</td><td>${esc(r.persona)}</td><td class="una"><div><span class="tt">${esc(r.descrizione)} <span class="muted">(${r.verso === "da_restituire" ? "spesa" : "incasso"} del ${dIt(r.data)})</span></span>${clip(r)} <button class="link" data-rimb="${esc(r.id)}">Dettagli</button></div></td><td>${r.verso === "da_restituire" ? "Rimborsata" : "Incassata"}</td><td class="n">${fmt(r.importo)}</td></tr>`).join("")}
-    </tbody></table></div>` : `<p class="muted">Nessuna partita chiusa nel ${ANNO}.</p>`}</section>`;
-}
-function aggiornaSelRimb() {
-  const b = $("btn-rimborsa"); if (!b) return;
-  const xs = S.rimb.filter(r => rsel.has(r.id)), chiavi = new Set(xs.map(r => r.persona + "|" + r.verso)), tot = r2(xs.reduce((s, r) => s + Number(r.importo), 0));
-  const ok = xs.length && chiavi.size === 1;
-  b.disabled = !ok;
-  b.textContent = ok ? `${VERSO[xs[0].verso].chiudi} ${fmt(tot)} (${xs.length})` : "Chiudi le partite selezionate";
-  $("rsel-info").textContent = chiavi.size > 1 ? "Seleziona partite della stessa persona e dello stesso tipo." : ok ? (xs[0].verso === "da_restituire" ? `a ${xs[0].persona}` : `da ${xs[0].persona}`) : "Seleziona le partite di una persona.";
-}
-function bindRimb() {
-  app.querySelectorAll("[data-rsel]").forEach(c => c.addEventListener("change", () => { c.checked ? rsel.add(c.dataset.rsel) : rsel.delete(c.dataset.rsel); aggiornaSelRimb(); }));
-  aggiornaSelRimb();
+  ${gruppi.map(g => apriRiga(`pers-${g.v}:${g.p}`, titoloG(g), `<div class="scroll"><table><thead><tr><th>Data</th><th>Descrizione</th><th>Evento</th><th>Note</th><th>Codice</th><th class="n">Importo</th>${w ? "<th></th>" : ""}</tr></thead><tbody>
+      ${g.xs.map(r => `<tr><td class="muted">${dIt(r.data)}</td><td class="una" style="--l:35%"><div><span class="tt">${esc(r.descrizione)}</span>${clip(r)}</div></td>${cella(esc(eventoById(r.evento)?.nome), 22)}${cella(esc(r.note), 28)}<td>${chipCod(r.causale)}</td><td class="n ${VERSO[r.verso].segno}">${fmt(r.importo)}</td>${w ? `<td><button class="link" data-rimb="${esc(r.id)}">Modifica</button></td>` : ""}</tr>`).join("")}
+    </tbody></table></div>${w ? `<div class="actions"><button class="primary" data-chiudi="${g.v}:${esc(g.p)}">${VERSO[g.v].chiudi} ${fmt(g.tot)}</button></div>` : ""}`, "panel partita-p")).join("")}
+  ${chiuse.length ? apriRiga("chiuse", titoloC, `<div class="scroll"><table><thead><tr><th>Chiusura</th><th>Chi</th><th>Descrizione</th><th>Tipo</th><th class="n">Importo</th><th></th></tr></thead><tbody>
+      ${chiuse.map(r => `<tr><td class="muted">${dIt(r.data_chiusura)}</td>${cella(esc(r.persona), 25)}<td class="una" style="--l:60%"><div><span class="tt">${esc(r.descrizione)} <span class="muted">(${r.verso === "da_restituire" ? "spesa" : "incasso"} del ${dIt(r.data)})</span></span>${clip(r)}</div></td><td>${r.verso === "da_restituire" ? "Rimborsata" : "Incassata"}</td><td class="n">${fmt(r.importo)}</td><td><button class="link" data-rimb="${esc(r.id)}">Dettagli</button></td></tr>`).join("")}
+    </tbody></table></div>`, "panel") : ""}`;
 }
 function selezionaPersona(p, verso) {
   rsel.clear(); aperte().filter(r => r.persona === p && r.verso === verso).forEach(r => rsel.add(r.id));
-  app.querySelectorAll("[data-rsel]").forEach(c => { c.checked = rsel.has(c.dataset.rsel); }); aggiornaSelRimb();
 }
 // finestra della partita
 let edRimb = null, pendRimb = [], armRimb = false, armTogliR = null;
@@ -2805,9 +2790,9 @@ function openRimborsa() {
   if (!xs.length) return;
   const inc = xs[0].verso === "da_incassare", scelte = () => xs.filter(r => rsel.has(r.id)), totale = () => fmt(r2(scelte().reduce((s, r) => s + Number(r.importo), 0)));
   $("rimborsa-title").textContent = inc ? `Incassa da ${xs[0].persona}` : `Rimborsa ${xs[0].persona}`;
-  // su telefono arrivano tutte quelle della persona: togliendo la spunta qualcuna resta aperta
+  // arrivano tutte quelle della persona: togliendo la spunta qualcuna resta aperta
   $("rimborsa-list").innerHTML = stretto.matches ? `<ul class="lista">${xs.map(r => riga(xs.length > 1 ? { titolo: `<label class="check"><input type="checkbox" value="${esc(r.id)}" checked><span>${esc(r.descrizione)}<small>${dIt(r.data)}</small></span></label>`, valore: fmt(r.importo) } : { titolo: esc(r.descrizione), valore: fmt(r.importo), sotto: dIt(r.data) })).join("")}${riga({ titolo: "<strong>Totale</strong>", valore: `<span id="rs-tot">${totale()}</span>` })}</ul>`
-    : `<div class="scroll"><table>${xs.map(r => `<tr><td class="muted">${dIt(r.data)}</td><td>${esc(r.descrizione)}</td><td class="n">${fmt(r.importo)}</td></tr>`).join("")}<tr class="total"><td></td><td>Totale</td><td class="n">${totale()}</td></tr></table></div>`;
+    : `<div class="scroll"><table>${xs.map(r => `<tr>${xs.length > 1 ? `<td><input type="checkbox" value="${esc(r.id)}" checked aria-label="Includi ${esc(r.descrizione)}"></td>` : ""}<td class="muted">${dIt(r.data)}</td><td class="una" style="--l:100%"><div><span class="tt">${esc(r.descrizione)}</span></div></td><td class="n">${fmt(r.importo)}</td></tr>`).join("")}<tr class="total">${xs.length > 1 ? "<td></td>" : ""}<td></td><td>Totale</td><td class="n" id="rs-tot">${totale()}</td></tr></table></div>`;
   $("rs-conto-l").textContent = inc ? "Versati su" : "Pagato da"; $("rs-data-l").textContent = inc ? "Data del versamento" : "Data del rimborso";
   $("rs-conto").innerHTML = Object.entries(CONTI).map(([k, n]) => `<option value="${k}" ${k === (inc ? "contanti" : "cc") ? "selected" : ""}>${n}</option>`).join("");
   $("rs-data").value = today();
@@ -2844,8 +2829,6 @@ document.addEventListener("click", async e => {
   else if (t.id === "btn-new") openMov();
   else if (t.id === "btn-newrimb") openRimb();
   else if (t.dataset.rimb) openRimb(S.rimb.find(r => r.id === t.dataset.rimb));
-  else if (t.dataset.rselPers) selezionaPersona(t.dataset.rselPers, t.dataset.rselVerso);
-  else if (t.id === "btn-rimborsa") openRimborsa();
   else if (t.dataset.alleg) mostraAllegati(t.dataset.alleg);
   else if (t.id === "btn-altro") { app.querySelector(".altri").hidden = false; t.setAttribute("aria-expanded", "true"); }
   else if (t.dataset.scheda) { const [sez, k] = t.dataset.scheda.split(":"); (sez === "tessere" ? tf : af).vista = k; render(true); app.querySelector(`[data-scheda="${t.dataset.scheda}"]`)?.focus(); }
